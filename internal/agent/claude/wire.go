@@ -50,7 +50,12 @@ const (
 	controlGetSettings       = "get_settings"
 	controlSetModel          = "set_model"
 	controlApplyFlagSettings = "apply_flag_settings"
+	controlHookCallback      = "hook_callback"
 )
+
+// bashCwdHookID is the callback id of the PreToolUse hook registered for
+// Bash in initialize. Its input carries the shell cwd for the call.
+const bashCwdHookID = "coderoom-bash-cwd"
 
 type envelope struct {
 	Type    string `json:"type"`
@@ -141,6 +146,24 @@ func (t *canUseTool) UnmarshalJSON(data []byte) error {
 	*t = canUseTool(value)
 	t.Raw = append(json.RawMessage(nil), data...)
 	return nil
+}
+
+// bashCwdHooks is the hooks field of the initialize request: a PreToolUse
+// callback for every Bash call, answered by the stdout reader.
+func bashCwdHooks() map[string]any {
+	return map[string]any{"PreToolUse": []map[string]any{
+		{"matcher": "Bash", "hookCallbackIds": []string{bashCwdHookID}},
+	}}
+}
+
+// hookCallback is the request body of a hook_callback control request.
+type hookCallback struct {
+	CallbackID string `json:"callback_id"`
+	ToolUseID  string `json:"tool_use_id"`
+	Input      struct {
+		Cwd       string `json:"cwd"`
+		ToolUseID string `json:"tool_use_id"`
+	} `json:"input"`
 }
 
 type controlCancelLine struct {

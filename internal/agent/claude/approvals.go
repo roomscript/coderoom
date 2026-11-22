@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -36,6 +37,7 @@ type permissionRequest struct {
 	ctx       context.Context //nolint:containedctx // per-request lifetime, handed to the worker with the request
 	requestID string
 	tool      canUseTool
+	bashCwd   string // shell cwd the Bash hook reported for this call, or ""
 }
 
 // approvalTurn scopes pending requests to the turn that sent them. Stdout
@@ -44,12 +46,40 @@ type approvalTurn struct {
 	ctx     context.Context //nolint:containedctx // parent of the turn's request contexts
 	cancel  context.CancelFunc
 	pending map[string]context.CancelFunc // by request_id
+	bashCwd map[string]string             // by tool_use_id, from the Bash hook until its can_use_tool
 }
 
 // newApprovalTurn opens the scope for the next turn's requests.
 func (c *Client) newApprovalTurn() {
 	ctx, cancel := context.WithCancel(c.lifecycle.ctx)
-	c.approvals.turn = approvalTurn{ctx: ctx, cancel: cancel, pending: map[string]context.CancelFunc{}}
+	c.approvals.turn = approvalTurn{
+		ctx: ctx, cancel: cancel, pending: map[string]context.CancelFunc{}, bashCwd: map[string]string{},
+	}
+}
+
+// answerHookCallback records the cwd from the Bash hook for the call's
+// can_use_tool and answers at once. The answer is neutral whatever the input:
+// the hook observes and never changes what Claude does.
+func (c *Client) answerHookCallback(requestID string, body json.RawMessage) {
+	var hook hookCallback
+	_ = json.Unmarshal(body, &hook)
+	if hook.CallbackID != bashCwdHookID {
+		_ = c.writeJSON(newControlError(requestID, "unknown hook callback: "+hook.CallbackID))
+		return
+	}
+	// Both carry the call's id (E15); a mismatch leaves the call without a cwd.
+	if id := hook.Input.ToolUseID; id != "" && id == hook.ToolUseID && filepath.IsAbs(hook.Input.Cwd) {
+		c.approvals.turn.bashCwd[id] = hook.Input.Cwd
+	}
+	_ = c.writeJSON(newControlSuccess(requestID, struct{}{}))
+}
+
+// takeBashCwd returns the hook cwd for a call and forgets it, so it is never
+// used for another request.
+func (c *Client) takeBashCwd(toolUseID string) string {
+	cwd := c.approvals.turn.bashCwd[toolUseID]
+	delete(c.approvals.turn.bashCwd, toolUseID)
+	return cwd
 }
 
 // endApprovalTurn withdraws the turn's requests that are still pending and
@@ -63,6 +93,7 @@ func (c *Client) endApprovalTurn() {
 // queuePermission answers what needs no decision and queues the rest for the
 // approval worker, so the stdout reader never waits on a listener.
 func (c *Client) queuePermission(requestID string, tool canUseTool) {
+	bashCwd := c.takeBashCwd(tool.ToolUseID)
 	if tool.ToolName == "AskUserQuestion" {
 		_ = c.writeJSON(newControlSuccess(requestID, permissionDeny{Behavior: "deny", Message: askInReplyMessage}))
 		return
@@ -74,7 +105,7 @@ func (c *Client) queuePermission(requestID string, tool canUseTool) {
 	}
 	ctx, cancel := context.WithCancel(c.approvals.turn.ctx)
 	c.approvals.turn.pending[requestID] = cancel
-	c.approvals.queue.push(permissionRequest{ctx: ctx, requestID: requestID, tool: tool})
+	c.approvals.queue.push(permissionRequest{ctx: ctx, requestID: requestID, tool: tool, bashCwd: bashCwd})
 }
 
 // withdrawPermission handles control_cancel_request: Claude no longer waits
@@ -99,7 +130,7 @@ func (c *Client) runApprovals() {
 		if p.ctx.Err() != nil {
 			continue
 		}
-		req := approvalRequestFor(p.tool)
+		req := approvalRequestFor(p.tool, p.bashCwd)
 		req.Details.RequestID = p.requestID
 		choice := c.decide(p.ctx, req)
 		if p.ctx.Err() != nil {
@@ -221,8 +252,9 @@ func inputOrEmpty(input json.RawMessage) json.RawMessage {
 	return input
 }
 
-// approvalRequestFor builds the user-facing request for a tool call.
-func approvalRequestFor(tool canUseTool) agent.ApprovalRequest {
+// approvalRequestFor builds the user-facing request for a tool call. bashCwd
+// is the cwd Claude reported for a Bash call, or "" when it reported none.
+func approvalRequestFor(tool canUseTool, bashCwd string) agent.ApprovalRequest {
 	req := displayApprovalRequestFor(tool)
 	raw, _ := json.Marshal(tool)
 	if len(tool.Raw) != 0 {
@@ -233,7 +265,7 @@ func approvalRequestFor(tool canUseTool) agent.ApprovalRequest {
 	case "Bash":
 		var in bashInput
 		if json.Unmarshal(tool.Input, &in) == nil {
-			req.Details.Operation = agent.CommandOperation{Command: in.Command}
+			req.Details.Operation = agent.CommandOperation{Command: in.Command, Cwd: bashCwd}
 			req.Presentation.Explanation = in.Description
 		}
 	case "Read", "Write", "Edit":

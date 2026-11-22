@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -22,7 +24,7 @@ func TestApprovalEvidencePreservesFullInput(t *testing.T) {
 	if err := json.Unmarshal(raw, &tool); err != nil {
 		t.Fatal(err)
 	}
-	req := approvalRequestFor(tool)
+	req := approvalRequestFor(tool, "")
 	commandOperation, ok := req.Details.Operation.(agent.CommandOperation)
 	if !ok {
 		t.Fatal("expected command operation")
@@ -49,7 +51,7 @@ func TestApprovalOperationNormalization(t *testing.T) {
 		{"WebSearch", `{}`, nil},
 	} {
 		t.Run(tt.tool+tt.input, func(t *testing.T) {
-			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			if !reflect.DeepEqual(req.Details.Operation, tt.want) {
 				t.Fatalf("operation = %+v; want %+v", req.Details.Operation, tt.want)
 			}
@@ -70,7 +72,7 @@ func TestProposedFileApprovalEvidence(t *testing.T) {
 		{"Edit", `{"file_path":"/project/file","old_string":"old","new_string":"","replace_all":true}`, "update", "@@ replace all matching occurrences @@\n-old\n"},
 	} {
 		t.Run(tt.tool+tt.input, func(t *testing.T) {
-			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			op := req.Details.Operation.(agent.FileOperation)
 			want := []agent.FileChange{{Path: "/project/file", ChangeKind: tt.kind, Diff: tt.diff}}
 			if !reflect.DeepEqual(op.ProposedChanges, want) {
@@ -99,7 +101,7 @@ func TestUnsupportedApprovalDisplayEvidence(t *testing.T) {
 		{"UnknownTool", `{"nested":{"scope":"` + strings.Repeat("scope ", 100) + `tail"}}`, strings.Repeat("scope ", 100) + "tail"},
 	} {
 		t.Run(tt.tool, func(t *testing.T) {
-			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			if !strings.Contains(req.Presentation.Evidence, tt.want) {
 				t.Fatalf("display evidence lost: %s", req.Presentation.Evidence)
 			}
@@ -592,7 +594,7 @@ func TestApprovalRequestFor(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool+" "+tt.input, func(t *testing.T) {
-			got := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			got := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			if got.Kind != tt.wantKind || got.Presentation.Summary != tt.wantAsk || !slices.Equal(got.Options, tt.wantOptions) {
 				t.Errorf("got %+v, want kind %s, ask %q, options %v", got, tt.wantKind, tt.wantAsk, tt.wantOptions)
 			}
@@ -606,7 +608,7 @@ func TestBashApprovalRetainsExplanation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := approvalRequestFor(canUseTool{ToolName: "Bash", Input: input})
+	req := approvalRequestFor(canUseTool{ToolName: "Bash", Input: input}, "")
 	op := req.Details.Operation.(agent.CommandOperation)
 	if req.Presentation.Explanation != explanation || op.Command != "/opt/bin/git diff" || op.Cwd != "" {
 		t.Fatalf("lost evidence: %+v", op)
@@ -624,7 +626,7 @@ func TestPermissionPresentation(t *testing.T) {
 		{"Read", ``, "Tool: Read", "Tool input unavailable."},
 	} {
 		t.Run(tt.tool+tt.input, func(t *testing.T) {
-			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			if req.Kind != agent.ApprovalPermissions || req.Presentation.Summary != tt.summary || req.Presentation.Explanation != "" || !strings.Contains(req.Presentation.Evidence, tt.evidence) {
 				t.Fatalf("lost presentation: %+v", req)
 			}
@@ -643,7 +645,7 @@ func TestCommonOperationSupplementalEvidence(t *testing.T) {
 		{"Write", `{"file_path":"/file","content":123}`, `"content": 123`},
 	} {
 		t.Run(tt.tool+tt.input, func(t *testing.T) {
-			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)})
+			req := approvalRequestFor(canUseTool{ToolName: tt.tool, Input: json.RawMessage(tt.input)}, "")
 			if req.Presentation.Summary != "" || !strings.Contains(req.Presentation.Evidence, tt.want) {
 				t.Fatalf("lost supplemental input: %+v", req.Presentation)
 			}
@@ -651,5 +653,179 @@ func TestCommonOperationSupplementalEvidence(t *testing.T) {
 				t.Fatal("extracted explanation duplicated in evidence")
 			}
 		})
+	}
+}
+
+// hookLine is a hook_callback request with request id hook-1.
+func hookLine(callbackID, toolUseID, input string) string {
+	return `{"type":"control_request","request_id":"hook-1","request":{"subtype":"hook_callback","callback_id":"` + callbackID +
+		`","tool_use_id":"` + toolUseID + `","input":` + input + `}}`
+}
+
+func hookInput(toolUseID, cwd string) string {
+	return `{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"` + toolUseID + `","cwd":"` + cwd + `"}`
+}
+
+// sentHookAnswer is the client's answer to a hook_callback request.
+type sentHookAnswer struct {
+	Subtype  string          `json:"subtype"`
+	Response json.RawMessage `json:"response"`
+}
+
+// findSentAnswer returns the control_response the client wrote for requestID.
+func findSentAnswer(t *testing.T, sent []string, requestID string) sentHookAnswer {
+	t.Helper()
+	for _, line := range sent {
+		var resp struct {
+			Type     string `json:"type"`
+			Response struct {
+				sentHookAnswer
+				RequestID string `json:"request_id"`
+			} `json:"response"`
+		}
+		if json.Unmarshal([]byte(line), &resp) == nil && resp.Type == typeControlResponse && resp.Response.RequestID == requestID {
+			return resp.Response.sentHookAnswer
+		}
+	}
+	t.Fatalf("no answer for %s in %v", requestID, sent)
+	return sentHookAnswer{}
+}
+
+// runBashApproval drives one turn: an optional hook_callback, then a Bash
+// can_use_tool for toolu_1. Claude waits for the hook answer before sending
+// the request, so each comes in its own peer step. It returns the request the
+// listener saw and the lines the client wrote.
+func runBashApproval(t *testing.T, hook string) (agent.ApprovalRequest, []string) {
+	t.Helper()
+	obs := &recordingObserver{}
+	l := &fakeListener{choice: agent.OptionAccept}
+	turn := [][]string{{lineSystemInit, replayLine("go")}}
+	if hook != "" {
+		turn[0] = append(turn[0], hook)
+		turn = append(turn, nil)
+	}
+	last := len(turn) - 1
+	turn[last] = append(turn[last], canUseToolLine("Bash", `{"command":"ls"}`, `[]`))
+	steps := append([][]string{{lineInitOK}}, turn...)
+	steps = append(steps, []string{lineResultOK})
+	c := startPeer(t, peerScript(steps...), WithApprovalListener(l), WithObserver(obs))
+	if _, err := c.Send("go"); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, c, isAnchorFlush)
+	reqs := l.requests()
+	if len(reqs) != 1 {
+		t.Fatalf("listener asked %d times, want 1", len(reqs))
+	}
+	return reqs[0], obs.sentLines()
+}
+
+func TestBashApproval_cwdFromHook(t *testing.T) {
+	tests := []struct {
+		name    string
+		hook    string
+		wantCwd string
+	}{
+		{"hook before request", hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", "/w/sub")), "/w/sub"},
+		{"no hook", "", ""},
+		{"relative cwd", hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", "sub")), ""},
+		{"empty cwd", hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", "")), ""},
+		{"no tool_use_id", hookLine(bashCwdHookID, "", hookInput("", "/w/sub")), ""},
+		{"malformed input", hookLine(bashCwdHookID, "toolu_1", `"broken"`), ""},
+		{"malformed cwd", hookLine(bashCwdHookID, "toolu_1", `{"tool_use_id":"toolu_1","cwd":42}`), ""},
+		{"another call", hookLine(bashCwdHookID, "toolu_2", hookInput("toolu_2", "/w/sub")), ""},
+		{"ids disagree", hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_2", "/w/sub")), ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, sent := runBashApproval(t, tt.hook)
+			if op, _ := req.Details.Operation.(agent.CommandOperation); op.Cwd != tt.wantCwd {
+				t.Errorf("cwd = %q, want %q", op.Cwd, tt.wantCwd)
+			}
+			if tt.hook == "" {
+				return
+			}
+			if answer := findSentAnswer(t, sent, "hook-1"); answer.Subtype != "success" || string(answer.Response) != `{}` {
+				t.Errorf("hook answer = %+v, want success {}", answer)
+			}
+		})
+	}
+}
+
+func TestBashApproval_unknownHookCallbackRejected(t *testing.T) {
+	_, sent := runBashApproval(t, hookLine("someone-else", "toolu_1", hookInput("toolu_1", "/w/sub")))
+	if answer := findSentAnswer(t, sent, "hook-1"); answer.Subtype != "error" {
+		t.Errorf("hook answer = %+v, want error", answer)
+	}
+}
+
+func TestBashApproval_hookCwdEndsWithItsTurn(t *testing.T) {
+	l := &fakeListener{choice: agent.OptionAccept}
+	c := startPeer(t, peerScript(
+		[]string{lineInitOK},
+		// The call needs no approval; its entry is never read.
+		[]string{lineSystemInit, replayLine("one"), hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", "/w/sub"))},
+		[]string{lineResultOK},
+		[]string{lineSystemInit, replayLineID("two", promptID(2)), canUseToolLine("Bash", `{"command":"ls"}`, `[]`)},
+		[]string{lineResultOK},
+	), WithApprovalListener(l))
+	if _, err := c.Send("one"); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, c, isAnchorFlush)
+	if _, err := c.Send("two"); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, c, isAnchorFlush)
+	reqs := l.requests()
+	if len(reqs) != 1 {
+		t.Fatalf("listener asked %d times, want 1", len(reqs))
+	}
+	if op, _ := reqs[0].Details.Operation.(agent.CommandOperation); op.Cwd != "" {
+		t.Errorf("cwd = %q, want none: the entry belongs to the previous turn", op.Cwd)
+	}
+}
+
+func TestBashApproval_hookCwdUsedOnce(t *testing.T) {
+	// Request ids differ, the tool_use_id repeats: the entry must not be
+	// reused for the second request.
+	l := &fakeListener{choice: agent.OptionAccept}
+	c := startPeer(t, peerScript(
+		[]string{lineInitOK},
+		[]string{lineSystemInit, replayLine("go"), hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", "/w/sub"))},
+		[]string{canUseToolLineID("perm-1", "Bash", `{"command":"ls"}`, `[]`)},
+		[]string{canUseToolLineID("perm-2", "Bash", `{"command":"ls"}`, `[]`)},
+		[]string{lineResultOK},
+	), WithApprovalListener(l))
+	if _, err := c.Send("go"); err != nil {
+		t.Fatal(err)
+	}
+	readUntil(t, c, isAnchorFlush)
+	var cwds []string
+	for _, req := range l.requests() {
+		op, _ := req.Details.Operation.(agent.CommandOperation)
+		cwds = append(cwds, op.Cwd)
+	}
+	if want := []string{"/w/sub", ""}; !slices.Equal(cwds, want) {
+		t.Errorf("cwds = %q, want %q", cwds, want)
+	}
+}
+
+func TestBashApproval_hookCwdReachesPolicy(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "sub")
+	if err := os.Mkdir(sub, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	p := approval.Policy{ProjectRoot: root}
+	const unvalidated = "shell.cwd_unvalidated"
+
+	req, _ := runBashApproval(t, hookLine(bashCwdHookID, "toolu_1", hookInput("toolu_1", sub)))
+	if got := p.Evaluate(context.Background(), req.Details.Operation); got.Reason == unvalidated {
+		t.Errorf("policy = %+v with the hook cwd, want the cwd validated", got)
+	}
+	req, _ = runBashApproval(t, "")
+	if got := p.Evaluate(context.Background(), req.Details.Operation); got.Reason != unvalidated {
+		t.Errorf("policy = %+v without a hook, want %s", got, unvalidated)
 	}
 }

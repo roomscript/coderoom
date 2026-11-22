@@ -135,7 +135,7 @@ the formatted permission evidence.
 | Request | Summary source | Explanation source | Evidence source |
 | --- | --- | --- | --- |
 | Codex command | Room shell summarizer | Supplied reason | Command and cwd from Operation |
-| Claude Bash | Room shell summarizer | Bash description | Command from Operation; cwd remains explicitly unknown |
+| Claude Bash | Room shell summarizer | Bash description | Command and cwd from Operation; cwd: unknown when Claude reported none |
 | File change | Room fixed label | Supplied reason, if defined | Operation paths/changes plus adapter grantRoot context when supplied |
 | Codex permissions | Adapter filesystem/network label | Supplied reason | Complete cwd and permission scope; omit extracted reason |
 | Claude tool | Adapter exact tool label | Only a field with defined explanatory semantics | Full tool inputs, preserving unknown fields |
@@ -277,7 +277,7 @@ outstanding findings. Do not restart the field-model redesign. Remaining work:
   once. Trace each backend's actual response/grant semantics before choosing
   accurate choice and retained-outcome wording. The existing
   [permission handoff](approval-permissions-handoff.md) explicitly deferred this.
-- Policy coverage: authoritative Claude Bash cwd, WebFetch redirect interception,
+- Policy coverage: WebFetch redirect interception,
   inspectable shell startup behavior and the supported shell subset remain
   bounded limitations. See [specific open work](approval-policy-test-cases.md#specific-open-work).
   Unsupported cases remain human-reviewed; presentation completion does not

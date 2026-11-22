@@ -164,6 +164,10 @@ func TestStart_handshake(t *testing.T) {
 			t.Errorf("request %d = %+v, want %s %s", i, req, w.id, w.subtype)
 		}
 	}
+	const wantHooks = `{"PreToolUse":[{"hookCallbackIds":["coderoom-bash-cwd"],"matcher":"Bash"}]}`
+	if hooks := parseSentControl(t, sent[0]).Request.Hooks; string(hooks) != wantHooks {
+		t.Errorf("initialize hooks = %s, want %s", hooks, wantHooks)
+	}
 }
 
 // sentControl is a control request the client wrote.
@@ -171,9 +175,10 @@ type sentControl struct {
 	Type      string `json:"type"`
 	RequestID string `json:"request_id"`
 	Request   struct {
-		Subtype  string         `json:"subtype"`
-		Model    string         `json:"model"`
-		Settings map[string]any `json:"settings"`
+		Subtype  string          `json:"subtype"`
+		Model    string          `json:"model"`
+		Settings map[string]any  `json:"settings"`
+		Hooks    json.RawMessage `json:"hooks"`
 	} `json:"request"`
 }
 

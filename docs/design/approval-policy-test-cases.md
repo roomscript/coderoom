@@ -234,9 +234,6 @@ completed validation.
 
 ## Specific open work
 
-- Claude Bash lacks authoritative per-request cwd and may persist cd across
-  calls. The smallest useful backend improvement is reporting actual cwd with
-  each approval, not assigning launch cwd in Session.
 - WebFetch needs a nonredirecting mode or an interceptable redirect request to
   complete validation beyond its first URL. Implicit headers alone do not
   disable ordinary GET screening.

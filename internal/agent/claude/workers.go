@@ -140,15 +140,21 @@ func (c *Client) handleControl(d decoded) {
 }
 
 // handleControlRequest answers requests from Claude. Permission requests go
-// to the approval worker; anything else is unsupported.
+// to the approval worker, hook callbacks are answered here; anything else is
+// unsupported.
 func (c *Client) handleControlRequest(line *controlRequestLine) {
-	var tool canUseTool
-	_ = json.Unmarshal(line.Request, &tool)
-	if tool.Subtype != controlCanUseTool {
-		_ = c.writeJSON(newControlError(line.RequestID, "unsupported control request: "+tool.Subtype))
-		return
+	var req envelope
+	_ = json.Unmarshal(line.Request, &req)
+	switch req.Subtype {
+	case controlCanUseTool:
+		var tool canUseTool
+		_ = json.Unmarshal(line.Request, &tool)
+		c.queuePermission(line.RequestID, tool)
+	case controlHookCallback:
+		c.answerHookCallback(line.RequestID, line.Request)
+	default:
+		_ = c.writeJSON(newControlError(line.RequestID, "unsupported control request: "+req.Subtype))
 	}
-	c.queuePermission(line.RequestID, tool)
 }
 
 // noteTurnStart marks a turn as started. Whose it is becomes known later.

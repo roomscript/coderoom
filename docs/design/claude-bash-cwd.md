@@ -1,6 +1,6 @@
 # Design: per-call cwd for Claude Bash approvals
 
-Status: proposed, option A verified. Evidence: E14 and E15 in
+Status: implemented (option A). Evidence: E14 and E15 in
 `docs/playground/poc-claude-stream-json.md`.
 
 ## Problem
@@ -97,8 +97,8 @@ single-goroutine rule. The approval worker receives the cwd as a value in
 1. Claude decides to run Bash and sends `hook_callback` (our callback id,
    `input.tool_use_id`, `input.cwd`).
 2. `handleControlRequest` routes `hook_callback` to a new handler on the
-   reader: if `input.cwd` is an absolute path and `tool_use_id` is set, store
-   it; in every case answer `control_response{subtype: success, response: {}}`
+   reader: if `input.cwd` is an absolute path and `input.tool_use_id` is set
+   and equals the outer `tool_use_id`, store it; in every case answer `control_response{subtype: success, response: {}}`
    at once. An unknown callback id gets the existing control error.
 3. Claude sends `can_use_tool`. `queuePermission` takes the entry for its
    `tool_use_id` (if any) into `permissionRequest.bashCwd`.

@@ -400,6 +400,12 @@ the failure path. Prompts stay small.
 | `model-failure` | list, `model-select-failed` with an unknown model, settings unchanged, select a listed model | `set_model` error, readback after failure |
 | `turn-failed` | header `model` set to an unknown model, one prompt | provider explanation logged before the flush |
 | `reasoning-streaming` | select an effort that makes haiku reason, then a prompt that needs a short reasoning step | reasoning stream and flush |
+| `command-after-cd` | prompt: two Bash calls, `mkdir -p sub && cd sub`, then a write | one `hook_callback` per Bash call, answered `{}`, before its `can_use_tool`; the second reports the cwd in `sub` |
+
+Re-recorded on 2.1.325 on 22 November 2026, when `initialize` gained the Bash
+cwd hook ([claude-bash-cwd.md](claude-bash-cwd.md)). The replay matcher
+compares the `initialize` line in full, so the 2.1.304 fixtures could no
+longer replay and were removed. `command-after-cd` was added then.
 
 Both initially conditional cases are retained. Claude Code accepted an unknown
 `--model` at startup, then failed the first turn with a provider explanation

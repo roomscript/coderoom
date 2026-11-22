@@ -210,7 +210,7 @@ func (c *Client) Start() error {
 	c.exited = make(chan struct{})
 	c.startWorkers()
 
-	body, err := c.awaitControl(initRequestID, map[string]any{"subtype": controlInitialize, "hooks": nil})
+	body, err := c.awaitControl(initRequestID, map[string]any{"subtype": controlInitialize, "hooks": bashCwdHooks()})
 	if err != nil {
 		_ = c.Stop()
 		return c.withStderrTail(fmt.Errorf("claude initialize: %w", err))

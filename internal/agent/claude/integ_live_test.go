@@ -3,6 +3,7 @@
 package claude_test
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/roomscript/coderoom/internal/agent"
 	"github.com/roomscript/coderoom/internal/agent/claude"
+	"github.com/roomscript/coderoom/internal/approval"
 )
 
 // These tests run a real Claude Code. They check what fake peers cannot:
@@ -143,6 +145,41 @@ func TestClientLiveAcceptForSession(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cwd, ".claude")); err == nil {
 		t.Error("session approval wrote settings into the project (.claude exists)")
+	}
+}
+
+// TestClientLiveBashCwd checks that a Bash approval carries the cwd Claude
+// reports for the call: after a cd in an earlier call, a write in sub is
+// judged in sub, not left as shell.cwd_unvalidated.
+func TestClientLiveBashCwd(t *testing.T) {
+	l := &fixedListener{choice: agent.OptionAccept}
+	c, _, cwd := startLiveClient(t, claude.WithApprovalListener(l))
+	sub := filepath.Join(cwd, "sub")
+	if err := os.Mkdir(sub, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	prompt := "Make exactly two Bash calls, one after the other, never in parallel. " +
+		"First run exactly `cd sub`. After it finishes, run exactly `echo hello > out.txt`. " +
+		"Do not use other tools. Then reply \"done\"."
+	readTurn(t, c, send(t, c, prompt))
+
+	var write *agent.CommandOperation
+	for _, req := range l.requests() {
+		if op, ok := req.Details.Operation.(agent.CommandOperation); ok && strings.Contains(op.Command, "out.txt") {
+			write = &op
+		}
+	}
+	if write == nil {
+		t.Fatalf("no approval for the write: %+v", l.requests())
+	}
+	if write.Cwd != sub {
+		t.Errorf("cwd = %q, want %q", write.Cwd, sub)
+	}
+	if got := (approval.Policy{ProjectRoot: cwd}).Evaluate(context.Background(), *write); got.Reason == "shell.cwd_unvalidated" {
+		t.Errorf("policy = %+v, want the cwd validated", got)
+	}
+	if _, err := os.Stat(filepath.Join(sub, "out.txt")); err != nil {
+		t.Errorf("out.txt not written in sub: %v", err)
 	}
 }
 
