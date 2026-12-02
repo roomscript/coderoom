@@ -757,16 +757,63 @@ func TestClaudeArgs(t *testing.T) {
 		{"--permission-prompt-tool", "stdio"},
 		{"--thinking-display", "summarized"},
 		{"--model", "haiku"},
-		{"--append-system-prompt", "You are ada."},
+		{"--append-system-prompt", "You are ada.\n\n" + shellGuidance},
 		{"--disallowedTools", strings.Join(disallowedTools, ",")},
+		{"--settings", `{"env":{"BASH_ENV":"","ENV":""}}`},
 	} {
 		i := slices.Index(args, want[0])
 		if i < 0 || i+1 >= len(args) || args[i+1] != want[1] {
 			t.Errorf("args missing %v: %v", want, args)
 		}
 	}
-	if args := claudeArgs("id", "", ""); slices.Contains(args, "--model") || slices.Contains(args, "--append-system-prompt") {
-		t.Errorf("empty options produced flags: %v", args)
+	if args := claudeArgs("id", "", ""); slices.Contains(args, "--model") {
+		t.Errorf("empty model produced --model: %v", args)
+	}
+}
+
+func TestClaudeArgsSystemPrompt(t *testing.T) {
+	tests := []struct {
+		name, prompt, want string
+	}{
+		{"empty", "", shellGuidance},
+		{"participant", "You are ada.\n", "You are ada.\n\n\n" + shellGuidance},
+		{"already composed", "You are ada.\n\n" + shellGuidance, "You are ada.\n\n" + shellGuidance},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &process{sessionID: "id", systemPrompt: tt.prompt}
+			for range 2 { // each restart derives the prompt again
+				args := p.commandArgs()
+				if i := slices.Index(args, "--append-system-prompt"); i < 0 || args[i+1] != tt.want {
+					t.Errorf("args = %q, want prompt %q", args, tt.want)
+				}
+			}
+			if p.systemPrompt != tt.prompt {
+				t.Errorf("stored prompt = %q, want %q", p.systemPrompt, tt.prompt)
+			}
+		})
+	}
+}
+
+func TestCustomCommandArgvAndEnv(t *testing.T) {
+	argv := []string{"sh", "-c", "exit 0", "", "argument with spaces"}
+	c := New(t.TempDir(), WithCommand(argv[0], argv[1:]...), WithModel("haiku"), WithSystemPrompt("You are ada."))
+	if args := c.proc.commandArgs(); !slices.Equal(args, argv) {
+		t.Errorf("args = %q, want %q", args, argv)
+	}
+	t.Setenv("BASH_ENV", "/rc")
+	t.Setenv("CLAUDECODE", "1")
+	if err := c.proc.start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.proc.cmd.Wait(); err != nil {
+		t.Fatal(err)
+	}
+	_ = c.proc.stdin.Close()
+	for _, entry := range []string{"BASH_ENV=/rc", "CLAUDECODE=1"} {
+		if slices.Contains(c.proc.cmd.Env, entry) {
+			t.Errorf("custom peer inherited %s", entry)
+		}
 	}
 }
 
@@ -784,10 +831,29 @@ func TestClientLaunchesWithResumeID(t *testing.T) {
 }
 
 func TestChildEnv(t *testing.T) {
-	env := childEnv([]string{"HOME=/h", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_PID=9", "CLAUDE_EFFORT=high", "CLAUDE_CONFIG_DIR=/c"})
-
-	want := append([]string{"HOME=/h", "CLAUDE_CONFIG_DIR=/c"}, addedEnv...)
-	if !slices.Equal(env, want) {
-		t.Errorf("env = %v, want %v", env, want)
+	tests := []struct {
+		name         string
+		parent, want []string
+	}{
+		{"empty", nil, nil},
+		{"nested session", []string{"HOME=/h", "CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=x", "CLAUDE_PID=9", "CLAUDE_EFFORT=high", "CLAUDE_CONFIG_DIR=/c"},
+			[]string{"HOME=/h", "CLAUDE_CONFIG_DIR=/c"}},
+		{"shell startup", []string{"BASH_ENV=/rc", "PATH=/bin", "ENV=", "BASH_ENV=again", "ENV=/rc", "ENVX=1", "OTHER=ENV=1"},
+			[]string{"PATH=/bin", "ENVX=1", "OTHER=ENV=1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			parent := slices.Clone(tt.parent)
+			env := childEnv(parent)
+			if want := slices.Concat(tt.want, addedEnv); !slices.Equal(env, want) {
+				t.Errorf("env = %v, want %v", env, want)
+			}
+			if len(env) > 0 {
+				env[0] = "changed"
+			}
+			if !slices.Equal(parent, tt.parent) {
+				t.Errorf("parent changed to %v", parent)
+			}
+		})
 	}
 }

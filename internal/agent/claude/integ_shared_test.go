@@ -82,10 +82,15 @@ func newWireObserver(t *testing.T) *wireObserver {
 // never hides tests that did not run.
 func startLiveClient(t *testing.T, opts ...claude.Option) (*claude.Client, *wireObserver, string) {
 	t.Helper()
+	return startLiveClientIn(t, t.TempDir(), opts...)
+}
+
+// startLiveClientIn is startLiveClient in a prepared directory.
+func startLiveClientIn(t *testing.T, cwd string, opts ...claude.Option) (*claude.Client, *wireObserver, string) {
+	t.Helper()
 	if _, err := exec.LookPath("claude"); err != nil {
 		t.Fatal("claude not installed; the Claude integration tests need Claude Code on PATH")
 	}
-	cwd := t.TempDir()
 	obs := newWireObserver(t)
 	opts = append([]claude.Option{claude.WithObserver(obs), claude.WithModel(*claudeModel)}, opts...)
 	c := claude.New(cwd, opts...)

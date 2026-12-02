@@ -52,7 +52,8 @@ claude --print --verbose \
   --permission-prompts host --permission-prompt-tool stdio \
   --thinking-display summarized \
   --session-id <uuid> --disallowedTools <list> \
-  [--model <model>] [--append-system-prompt <participant prompt>]
+  --settings '{"env":{"BASH_ENV":"","ENV":""}}' \
+  [--model <model>] --append-system-prompt <participant prompt + shell guidance>
 ```
 
 `--disallowedTools` always includes `AskUserQuestion` (see
@@ -69,6 +70,7 @@ ListAgents,SendMessage,PushNotification,RemoteTrigger
 - Environment: inherited minus `CLAUDECODE`, `CLAUDE_CODE_*`, `CLAUDE_PID`,
   `CLAUDE_EFFORT`, so a coderoom started from inside Claude Code does not spawn
   a nested session. Plus the switches in [Self-started turns](#self-started-turns).
+  Inherited `BASH_ENV` and `ENV` are removed too, see [Shell startup](#shell-startup).
 - Personal config loads, as with Codex.
 - `--session-id`: `New` generates a random UUID and passes it, so the session
   ID is known at launch instead of from the first turn's `system/init`.
@@ -82,9 +84,9 @@ ListAgents,SendMessage,PushNotification,RemoteTrigger
 | `WithContext` | worker lifecycle. Unlike codex, cancelling it also stops the process: the approval worker ends with the lifecycle, so a running process would wait forever on its next permission request |
 | `WithObserver(ProtocolObserver)` | every raw stdin/stdout line, as codex |
 | `WithApprovalListener` | `can_use_tool` requests, see [Approvals](#approvals) |
-| `WithSystemPrompt` | `--append-system-prompt`. Appends to Claude Code's own system prompt instead of replacing it, so tools and conventions keep working. Same role as Codex `developerInstructions`: not visible in the conversation |
+| `WithSystemPrompt` | `--append-system-prompt`, followed by the shell guidance (see [Shell startup](#shell-startup)). Appends to Claude Code's own system prompt instead of replacing it, so tools and conventions keep working. Same role as Codex `developerInstructions`: not visible in the conversation |
 | `WithModel` | `--model` |
-| `WithCommand(name, args...)` | override the executable, for replay peers in tests (as `WithAppServerCommand`) |
+| `WithCommand(name, args...)` | override the executable, for replay peers in tests (as `WithAppServerCommand`). The argv is used exactly, with none of the flags above; the child environment is still filtered. The caller owns the peer's tool environment |
 
 ---
 
@@ -260,6 +262,56 @@ empty and policy reviews the request as `shell.cwd_unvalidated`; the launch
 cwd is never substituted. Entries are cleared at turn end. Design and
 evidence: [claude-bash-cwd.md](claude-bash-cwd.md).
 
+### Shell startup
+
+Claude's part of [agent-shell-sh.md](agent-shell-sh.md). Claude keeps its
+native Bash tool and the cwd hook above; approvals carry the same evidence and
+choices.
+
+- `childEnv` removes every inherited `BASH_ENV` and `ENV` entry, so the
+  backend does not inherit a startup file to pass on to its shell.
+- `--settings '{"env":{"BASH_ENV":"","ENV":""}}'` asks Claude to set both to
+  empty for the processes it starts, in case a user or project settings file
+  sets them. The JSON names no other key.
+- `--append-system-prompt` always ends with this guidance, also when the
+  participant prompt is empty:
+
+  > Write shell commands using POSIX sh syntax. Avoid shell-specific syntax and
+  > startup configuration. Use the native command tool; do not add an inner
+  > shell solely to implement this instruction.
+
+  The guidance is derived at launch from the stored prompt, which stays
+  unchanged, and is not appended twice to a prompt that already ends with it.
+
+Not done: `CLAUDE_CODE_SHELL=/bin/sh` (documented for bash/zsh paths only, and
+`CLAUDE_CODE_*` is stripped anyway), shell prefixes or wrappers. Claude's outer
+shell and its startup are outside what coderoom controls, so approvals are not
+upgraded on the strength of the guidance or the cleaned environment.
+
+What is constructed versus verified:
+
+| Claim | Status |
+|---|---|
+| Child environment has no `BASH_ENV`/`ENV`; parent slice unchanged; nested-session filtering kept | unit tests |
+| Launch arguments carry the settings JSON and the composed prompt; custom argv is exact | unit tests |
+| `initialize` still registers the Bash cwd hook | existing unit tests |
+| `--settings` takes a JSON string (`claude --help`, 2.1.334) | checked, no model call |
+| Command-line settings override user and project settings; managed settings override command-line settings | documented ([settings](https://code.claude.com/docs/en/settings)), not run |
+| With parent values filtered, `--settings` `env` overrides project `env`; other project `env` keys survive (merge by key) | live, `TestClientLiveShellStartupEnv` |
+| A Bash command sees `BASH_ENV` and `ENV` set and empty | live, same test (output `[||kept]`) |
+| Bash approvals still carry the hook cwd | live, `TestClientLiveBashCwd` |
+| Managed settings precedence | **unverified**; not exercised |
+| Claude writes POSIX-compatible commands following the guidance | **unverified**; the live test supplies its command |
+
+Live evidence, 2026-12-02: Linux, Claude Code 2.1.334, haiku, one turn per
+test, both passed. The design names 2.1.325; it was not run. macOS is
+unverified. `TestClientLiveShellStartupEnv` writes a project
+`.claude/settings.json` with nonexistent `BASH_ENV`/`ENV` paths and a sentinel
+key, and sets different nonexistent paths in the parent environment. A
+managed `env` with `BASH_ENV` or `ENV` wins over ours, and settings can be reloaded
+while the session runs, so startup cleanup is not a lifetime guarantee.
+Policy keeps checking coderoom's own environment.
+
 ### Mapping ApprovalDecision back
 
 | Choice | Response |
@@ -413,6 +465,8 @@ a stronger model is used only when haiku cannot show the behaviour.
    `CLAUDE.md` (E9).
 7. **Files outside the project:** an approved `ExitPlanMode` writes its plan
    under `~/.claude/plans/`, outside the room.
+8. **Shell startup:** no direct sh launch control; managed settings can
+   restore `BASH_ENV`/`ENV`. See [Shell startup](#shell-startup).
 
 ---
 

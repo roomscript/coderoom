@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -40,6 +41,17 @@ var addedEnv = []string{
 	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1",
 	"CLAUDE_CODE_DISABLE_CRON=1",
 }
+
+// strippedEnvKeys are shell startup variables: an inherited value names a
+// file the shell would run before commands.
+var strippedEnvKeys = []string{"BASH_ENV", "ENV"}
+
+// sessionSettings keeps ordinary settings from restoring strippedEnvKeys.
+// Managed settings take precedence, so this is not a guarantee.
+const sessionSettings = `{"env":{"BASH_ENV":"","ENV":""}}`
+
+// shellGuidance is appended to the participant system prompt.
+const shellGuidance = "Write shell commands using POSIX sh syntax. Avoid shell-specific syntax and startup configuration. Use the native command tool; do not add an inner shell solely to implement this instruction."
 
 type process struct {
 	cwd          string
@@ -95,20 +107,31 @@ func claudeArgs(sessionID, model, systemPrompt string) []string {
 	args := append([]string{"claude"}, baseArgs...)
 	args = append(args, "--session-id", sessionID)
 	args = append(args, "--disallowedTools", strings.Join(disallowedTools, ","))
+	args = append(args, "--settings", sessionSettings)
 	if model != "" {
 		args = append(args, "--model", model)
 	}
-	if systemPrompt != "" {
-		args = append(args, "--append-system-prompt", systemPrompt)
-	}
-	return args
+	return append(args, "--append-system-prompt", composeSystemPrompt(systemPrompt))
 }
 
-// childEnv returns parent without nested-session variables, plus addedEnv.
+// composeSystemPrompt returns prompt followed by shellGuidance, once.
+func composeSystemPrompt(prompt string) string {
+	if prompt == "" {
+		return shellGuidance
+	}
+	if strings.HasSuffix(prompt, shellGuidance) {
+		return prompt
+	}
+	return prompt + "\n\n" + shellGuidance
+}
+
+// childEnv returns parent without nested-session and shell startup
+// variables, plus addedEnv.
 func childEnv(parent []string) []string {
 	env := make([]string, 0, len(parent)+len(addedEnv))
 	for _, kv := range parent {
-		if !hasAnyPrefix(kv, strippedEnvPrefixes) {
+		key, _, _ := strings.Cut(kv, "=")
+		if !hasAnyPrefix(kv, strippedEnvPrefixes) && !slices.Contains(strippedEnvKeys, key) {
 			env = append(env, kv)
 		}
 	}

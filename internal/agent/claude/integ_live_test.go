@@ -148,6 +148,34 @@ func TestClientLiveAcceptForSession(t *testing.T) {
 	}
 }
 
+// TestClientLiveShellStartupEnv checks what a Bash command sees of the shell
+// startup variables. The parent environment and the project settings both set
+// them; the launch removes the inherited ones and its --settings must win over
+// the project's. The project's unrelated sentinel shows whether env blocks
+// merge by key rather than replace each other. Managed settings would win
+// over both and are not exercised.
+func TestClientLiveShellStartupEnv(t *testing.T) {
+	cwd := t.TempDir()
+	settings := `{"env":{"BASH_ENV":"/nonexistent-project-rc","ENV":"/nonexistent-project-rc","CODEROOM_SENTINEL":"kept"}}`
+	if err := os.Mkdir(filepath.Join(cwd, ".claude"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cwd, ".claude", "settings.json"), []byte(settings), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("BASH_ENV", "/nonexistent-parent-rc")
+	t.Setenv("ENV", "/nonexistent-parent-rc")
+	c, _, _ := startLiveClientIn(t, cwd, claude.WithApprovalListener(&fixedListener{choice: agent.OptionAccept}))
+
+	const command = `printf '[%s|%s|%s]\n' "${BASH_ENV-unset}" "${ENV-unset}" "${CODEROOM_SENTINEL-unset}"`
+	res := readTurn(t, c, send(t, c, "Run exactly this Bash command once, then reply \"done\":\n"+command))
+
+	checkCommand(t, res, command, func(cmd agent.Command) bool {
+		t.Logf("output %q", cmd.Output)
+		return strings.TrimSpace(cmd.Output) == "[||kept]" && cmd.ExitCode != nil && *cmd.ExitCode == 0
+	})
+}
+
 // TestClientLiveBashCwd checks that a Bash approval carries the cwd Claude
 // reports for the call: after a cd in an earlier call, a write in sub is
 // judged in sub, not left as shell.cwd_unvalidated.
