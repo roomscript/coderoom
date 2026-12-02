@@ -35,6 +35,22 @@ case-insensitive), ignored writes and failed ignore checks
 retain their existing review behavior. Reads do not gain new protected-path
 restrictions. Session fills only missing file cwd; it never invents shell cwd.
 
+Codex file approvals use the stdout-owned `item/started` change list only when
+nonempty thread, turn and item IDs match exactly. Every change must have an
+absolute nonempty NUL-free target and a supported add/delete/update kind. Updates
+with `move_path` validate both source and destination; add/delete moves, partial
+lists, relative paths and supplied `grantRoot` remain manual. Admission detaches
+targets and display evidence before queueing. Item/turn completion and reader
+exit discard cached evidence. Eligible edits approve once, never for the session.
+
+The pinned 0.163.0 backend's `core/src/tools/handlers/apply_patch.rs`
+(`execute_verified_patch`) emits the complete verified action before approval;
+`core/src/apply_patch.rs` (`convert_apply_patch_to_protocol`) preserves all
+add/delete/update entries and update destinations. These are upstream paths under
+`codex-rs` at tag `rust-v0.163.0`. Streaming patch updates are presentation only
+and do not replace admitted evidence. Recorded approval coverage also verifies
+absolute target extraction from the preapproval item.
+
 ## Supported shell grammar
 
 Parse at most 128 KiB and unwrap at most eight literal shell wrappers. Support

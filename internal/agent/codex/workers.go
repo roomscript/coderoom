@@ -283,10 +283,17 @@ func enqueueApprovalRequest(ctx context.Context, c *Client, msg rpcEnvelope) boo
 	}
 	ar := approvalRequest{rpcID: *msg.ID, req: req, approvalCtx: approvalCtx}
 	if msg.Method == methodFileChangeRequestApproval {
-		var identity fileApprovalIdentity
-		if json.Unmarshal(msg.Params, &identity) == nil && identity.valid() {
+		var params struct {
+			fileApprovalIdentity
+			fileChangeRequestApprovalParams
+		}
+		if json.Unmarshal(msg.Params, &params) == nil && params.valid() {
 			operation := ar.req.Details.Operation.(agent.FileOperation)
-			operation.ProposedChanges = append([]agent.FileChange(nil), c.approvals.files[identity]...)
+			changes := c.approvals.files[params.fileApprovalIdentity]
+			operation.ProposedChanges = fileChangesFromWire(changes)
+			if params.GrantRoot == nil {
+				operation.Paths, operation.AllTargetsKnown = fileApprovalTargets(changes)
+			}
 			ar.req.Details.Operation = operation
 		}
 	}

@@ -2,8 +2,8 @@ package codex
 
 import (
 	"encoding/json"
-
-	"github.com/roomscript/coderoom/internal/agent"
+	"path/filepath"
+	"strings"
 )
 
 type fileApprovalIdentity struct {
@@ -37,9 +37,42 @@ func (c *Client) trackFileApprovalEvidence(msg rpcEnvelope) {
 		delete(c.approvals.files, p.fileApprovalIdentity)
 		if msg.Method == methodItemStarted && p.Item.Type == "fileChange" {
 			if c.approvals.files == nil {
-				c.approvals.files = make(map[fileApprovalIdentity][]agent.FileChange)
+				c.approvals.files = make(map[fileApprovalIdentity][]fileUpdateChange)
 			}
-			c.approvals.files[p.fileApprovalIdentity] = fileChangesFromWire(p.Item.Changes)
+			c.approvals.files[p.fileApprovalIdentity] = p.Item.Changes
 		}
 	}
+}
+
+func fileApprovalTargets(changes []fileUpdateChange) ([]string, bool) {
+	if len(changes) == 0 {
+		return nil, false
+	}
+	var paths []string
+	for _, change := range changes {
+		if !validFileApprovalTarget(change.Path) {
+			return nil, false
+		}
+		switch change.Kind.Type {
+		case "add", "delete":
+			if change.Kind.MovePath != nil {
+				return nil, false
+			}
+		case "update":
+		default:
+			return nil, false
+		}
+		paths = append(paths, change.Path)
+		if destination := change.Kind.MovePath; destination != nil {
+			if !validFileApprovalTarget(*destination) {
+				return nil, false
+			}
+			paths = append(paths, *destination)
+		}
+	}
+	return paths, true
+}
+
+func validFileApprovalTarget(path string) bool {
+	return filepath.IsAbs(path) && !strings.ContainsRune(path, '\x00')
 }

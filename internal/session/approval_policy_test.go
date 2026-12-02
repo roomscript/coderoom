@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -95,6 +96,44 @@ func TestApprovalPolicyIndependentOfRole(t *testing.T) {
 						t.Fatalf("got %+v, %v; want %s", got, err, tt.want)
 					}
 				})
+			}
+		})
+	}
+}
+
+func TestFilePolicyManualQueueBoundary(t *testing.T) {
+	for _, known := range []bool{true, false} {
+		t.Run(fmt.Sprint(known), func(t *testing.T) {
+			root := t.TempDir()
+			manual := false
+			var s *Session
+			s = New(WithApprovalPolicy(root), WithObserver(approvalAuditObserver(func(event Event) {
+				if request, ok := event.(ApprovalRequested); ok {
+					manual = true
+					s.approvals.resolve(request.ID, agent.OptionDecline)
+				}
+			})))
+			defer s.Shutdown()
+			s.approvalPolicy.Ignored = func(context.Context, string) (bool, error) { return false, nil }
+			person := participant.New("ada", "builder", participant.InitiativeManual)
+			if err := s.addParticipant(person); err != nil {
+				t.Fatal(err)
+			}
+			req := agent.ApprovalRequest{
+				Options: []agent.ApprovalOption{agent.OptionAccept, agent.OptionAcceptForSession, agent.OptionDecline},
+				Details: agent.ApprovalDetails{Operation: agent.FileOperation{
+					Paths: []string{filepath.Join(root, "new.md")}, Write: true, AllTargetsKnown: known,
+				}},
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			got, err := s.ApprovalListener(person.Alias).Decide(ctx, req)
+			want := agent.OptionDecline
+			if known {
+				want = agent.OptionAccept
+			}
+			if err != nil || got.Choice != want || manual == known {
+				t.Fatalf("decision=%+v err=%v manual=%v", got, err, manual)
 			}
 		})
 	}
