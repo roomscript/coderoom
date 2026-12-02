@@ -36,6 +36,7 @@ func (p *process) start() error {
 	args := p.commandArgs()
 	cmd := exec.Command(args[0], args[1:]...)
 	cmd.Dir = p.cwd
+	cmd.Env = childEnv(os.Environ())
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -137,6 +138,22 @@ func codexArgs(
 			"-c", "model_supports_reasoning_summaries=true",
 		)
 	}
-	args = append(args, "app-server")
+	args = append(args,
+		"-c", "allow_login_shell=false",
+		"-c", `shell_environment_policy.set.BASH_ENV=""`,
+		"-c", `shell_environment_policy.set.ENV=""`,
+		"app-server",
+	)
 	return args
+}
+
+func childEnv(parent []string) []string {
+	env := make([]string, 0, len(parent))
+	for _, entry := range parent {
+		key, _, _ := strings.Cut(entry, "=")
+		if key != "BASH_ENV" && key != "ENV" {
+			env = append(env, entry)
+		}
+	}
+	return env
 }

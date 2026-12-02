@@ -43,10 +43,10 @@ func TestExternalDependencies(t *testing.T) {
 		wantChecks  int
 		wantFailure int
 	}{
-		{"default package passes", "@openai/codex", "", nil, 2, -1},
-		{"version override is checked", "@openai/codex@1.2.3", "1.2.3", nil, 2, -1},
-		{"version override mismatch fails the run check", "@openai/codex", "1.2.3", nil, 2, 1},
-		{"missing npx fails the first check", "", "", nil, 2, 0},
+		{"default package passes", "@openai/codex", "", nil, 3, -1},
+		{"version override is checked", "@openai/codex@1.2.3", "1.2.3", nil, 3, -1},
+		{"version override mismatch fails the run check", "@openai/codex", "1.2.3", nil, 3, 1},
+		{"missing npx fails the first check", "", "", nil, 3, 0},
 		{"app-server override present", "@openai/codex", "", []Option{WithAppServerCommand("npx")}, 1, -1},
 		{"app-server override missing", "@openai/codex", "", []Option{WithAppServerCommand("no-such-codex")}, 1, 0},
 	}

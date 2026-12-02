@@ -2,9 +2,9 @@
 
 ## Scope
 
-`internal/shell` is the synchronous process runner for prompt-language shell
-statements. It executes an explicit user-authored program, collects its result,
-and has no dependency on the TUI, room, session, or prompt-language parser.
+`internal/shell` provides the synchronous process runner for prompt-language
+shell statements and supporting executable metadata validation. It has no
+dependency on the TUI, room, session, or prompt-language parser.
 
 The caller owns concurrency and presentation. The TUI integration calls the
 runner through a Bubble Tea command so execution does not block the update
@@ -56,3 +56,22 @@ This package does not:
 - provide user-facing cancellation commands
 - sequence prompt-language statements
 - apply output limits or persistence
+
+## Executable metadata validation
+
+`CheckSystemExecutable(path string) error`, in `executable.go`, is shared by
+Codex dependency verification and shell approval validation. It resolves symlinks
+and requires a regular file in `/bin`, `/usr/bin`, or
+`/usr/lib/cargo/bin/coreutils`, without group or other write permission. It never
+executes a candidate. The former single-helper `internal/executable` package
+has been removed.
+
+The helper also checks ordinary utilities used by shell commands. Command lookup
+and executable permission bits remain the callers' responsibility. `Run` does
+not acquire this restriction: explicit human shell statements retain their
+current execution semantics.
+
+Direct table-driven tests cover missing paths, outside-system files, directories,
+and links resolving inside or outside system directories. A private pure
+predicate covers directory and permission variants without writing fixtures into
+system directories. Existing caller tests continue to cover their decisions.

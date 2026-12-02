@@ -2314,13 +2314,24 @@ func TestReaderLoop_emitsAgentLog(t *testing.T) {
 
 func TestReaderLoop_agentCrash_emitsCrashed(t *testing.T) {
 	obs := newTestObserver()
-	a := newMockAgent() // no messages; Stop() will close channel
-	_ = a.Stop()        // close immediately — simulates crash
+	a := newMockAgent()
 	s := newSession(t, session.WithObserver(obs), fixedFactory(a))
 
 	invite(t, s, "ada")
-	mustReceive[session.AgentReady](t, obs.ch)
-	mustReceive[session.AgentCrashed](t, obs.ch)
+	ready := mustReceive[session.AgentReady](t, obs.ch)
+	// Crash after readiness: the reader starts before AgentReady is published,
+	// so closing the fake before invitation would leave event order undefined.
+	if err := a.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	crashed := mustReceive[session.AgentCrashed](t, obs.ch)
+	if crashed.Alias != ready.Alias {
+		t.Fatal("crash reported for a different participant")
+	}
+	view, ok := s.Participant(ready.Alias)
+	if !ok || view.Status != participant.StatusCrashed {
+		t.Fatal("participant was not marked crashed")
+	}
 }
 
 func TestParticipantSendPlan_includesStartingListenersAndFreezesRecipients(t *testing.T) {

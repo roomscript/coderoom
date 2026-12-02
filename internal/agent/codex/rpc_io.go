@@ -131,9 +131,8 @@ func rpcHandshake(c *Client) (string, error) {
 	if c.proc.model != "" {
 		tsParams.Model = &c.proc.model
 	}
-	if c.proc.systemPrompt != "" {
-		tsParams.DeveloperInstructions = &c.proc.systemPrompt
-	}
+	prompt := composeSystemPrompt(c.proc.systemPrompt)
+	tsParams.DeveloperInstructions = &prompt
 	if err := rpcWrite(c, methodThreadStart, tsParams); err != nil {
 		return "", err
 	}
@@ -149,6 +148,18 @@ func rpcHandshake(c *Client) (string, error) {
 	c.models.settings = agent.Settings{Backend: c.Name(), Model: r.Model, Effort: r.Effort}
 	c.turn.mu.Unlock()
 	return r.Thread.ID, nil
+}
+
+const shellGuidance = "Write shell commands using POSIX sh syntax. Select /bin/sh as the shell and set login to false for shell calls. Avoid shell-specific syntax and startup configuration. If this shell is unavailable, report that rather than silently relying on login profiles."
+
+func composeSystemPrompt(prompt string) string {
+	if prompt == "" {
+		return shellGuidance
+	}
+	if strings.HasSuffix(prompt, shellGuidance) {
+		return prompt
+	}
+	return prompt + "\n\n" + shellGuidance
 }
 
 // readResponse reads lines until it finds an RPC response (ID-bearing).

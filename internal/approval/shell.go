@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/roomscript/coderoom/internal/agent"
+	"github.com/roomscript/coderoom/internal/shell"
 	"mvdan.cc/sh/v3/syntax"
 )
 
@@ -259,16 +260,7 @@ func systemExecutable(name string) bool {
 			return false
 		}
 	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil || !systemExecutableDirectory(filepath.Dir(resolved)) {
-		return false
-	}
-	info, err := os.Stat(resolved)
-	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0022 == 0
-}
-
-func systemExecutableDirectory(dir string) bool {
-	return dir == "/usr/bin" || dir == "/bin" || dir == "/usr/lib/cargo/bin/coreutils"
+	return shell.CheckSystemExecutable(path) == nil
 }
 
 func zshStartupSafe() bool {

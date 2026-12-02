@@ -254,7 +254,7 @@ func TestStart_threadStartIncludesSystemPrompt(t *testing.T) {
 	if !strings.Contains(got, `"method":"thread/start"`) {
 		t.Fatalf("expected thread/start request, got %q", got)
 	}
-	if !strings.Contains(got, `"developerInstructions":"your name is ada"`) {
+	if !strings.Contains(got, `"developerInstructions":"your name is ada\n\n`) {
 		t.Fatalf("expected developerInstructions in thread/start request, got %q", got)
 	}
 }
@@ -262,7 +262,10 @@ func TestStart_threadStartIncludesSystemPrompt(t *testing.T) {
 func TestCodexArgs_reasoningEffort(t *testing.T) {
 	t.Setenv("CODEX_VERSION_OVERRIDE", "")
 	args := codexArgs("", "", ReasoningXHigh, "")
-	want := []string{"npx", "@openai/codex", "-c", "model_reasoning_effort=xhigh", "app-server"}
+	want := []string{"npx", "@openai/codex", "-c", "model_reasoning_effort=xhigh",
+		"-c", "allow_login_shell=false",
+		"-c", `shell_environment_policy.set.BASH_ENV=""`,
+		"-c", `shell_environment_policy.set.ENV=""`, "app-server"}
 	if len(args) != len(want) {
 		t.Fatalf("args len = %d, want %d (%v)", len(args), len(want), args)
 	}
@@ -280,6 +283,9 @@ func TestCodexArgs_reasoningSummary(t *testing.T) {
 		"npx", "@openai/codex",
 		"-c", "model_reasoning_summary=detailed",
 		"-c", "model_supports_reasoning_summaries=true",
+		"-c", "allow_login_shell=false",
+		"-c", `shell_environment_policy.set.BASH_ENV=""`,
+		"-c", `shell_environment_policy.set.ENV=""`,
 		"app-server",
 	}
 	if len(args) != len(want) {

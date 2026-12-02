@@ -264,3 +264,83 @@ completed validation.
 - Scanner rules detect known patterns, not every possible secret. Version/rule
   identity is recorded; detailed per-rule finding summaries and presentation
   redesign remain open work. Raw findings are never included in activity.
+
+## POSIX sh launch increment (Codex/general)
+
+Codex now filters inherited `BASH_ENV`/`ENV`, emits the three documented normal
+launch overrides, and composes sh guidance at the thread handshake without
+mutating participant instructions. Custom peers preserve argv and receive child
+filtering only. Dependency tests cover missing and non-system shell rejection;
+the local Linux `/bin/sh` resolves to `/usr/bin/dash`.
+
+Deterministic adapter tests preserve the actual direct sh wrapper and reported
+cwd, including unknown cwd. Existing Session tests cover authoritative cwd and
+unchanged manual review; evaluator cases additionally cover contained direct-sh
+reads, contained `cd`, redirections, substitutions, loops and startup assignments.
+Parent startup variables remain review-only under existing policy. Neither
+approval policy nor Session production code changes.
+
+The system-prompt replay startup expectation was updated for composition; its
+recorded model response remains historical. No new live model experiment was
+run. Direct sh runtime selection, an actual sh automatic approval, explicit-login
+rejection and supported-version configuration merging/profile precedence are
+unverified. Unrelated environment keys are preserved structurally by leaf
+argv overrides; effective backend precedence still needs runtime evidence.
+macOS remains unverified. Claude implementation/validation is owned separately
+by Ed and is not established by these Codex tests.
+
+Validation for Bill's Codex/general change: focused Codex, approval and Session
+unit tests passed. `make pre-commit` passed branding, goleak checks and lint
+(zero issues), then failed in the unchanged Session test
+`TestSession_sweepKeepaliveSkipsPreparingParticipant` at
+`prepareParticipantForWork`; Codex and approval race suites passed. That Session
+test subsequently passed 20 isolated race-enabled repetitions. The full
+pre-commit run remains failed; the isolated rerun does not establish a clean
+full suite. Initial sandbox attempts were blocked by Snap confinement; checks
+were rerun outside the sandbox. `git diff --check` passed. No integration-tagged
+tests changed, so integration lint was not required. No live probes were run.
+
+Structural-review follow-up: Codex dependency verification and approval policy
+now share the system-directory and file-permission metadata check in
+`internal/shell.CheckSystemExecutable`; lookup behavior and dependency diagnostics stay with their
+callers. Focused Codex, approval and Session tests passed. A fresh complete
+`make pre-commit` passed, including zero-issue lint and the full race suite;
+this supersedes the earlier failed run as the latest validation result without
+claiming the intermittent Session test was fixed. `git diff --check` passed.
+Runtime sh selection and configuration precedence remain unverified.
+
+Dedicated Codex shell integration coverage was reduced after Ada's review to
+one configuration test and one Session live positive-path test. The zero-turn
+`TestIntegShConfiguration` checks supported conflicting base settings through
+production argv/child filtering and `config/read`, using disposable configuration.
+It asserts login disabled, empty startup entries and an unrelated sentinel
+retained in the merged config. Unsupported profile keys were removed.
+
+`TestIntegCodexShApproval` uses normal startup and existing Codex authentication.
+Two prompts (`cat sample.txt`, `cd sub && ls`) leave shell/login selection to
+startup guidance. Each requires actual direct-sh/cwd evidence, successful exit,
+and a matching real callback accepted once by Session without human review.
+Execution without a callback fails coverage. Formatted audit checks, raw accept
+counting, rollout parsing, the API-key requirement and synthetic harness are gone.
+Explicit-login rejection diagnostics and runtime environment checks are deferred.
+
+The proposed Linux-only scope is repository pin 0.163.0, `gpt-6.1-sol` at low
+effort, two turns without retries, three minutes overall and 90-second waits.
+The configuration-only peer has a 60-second deadline and process-group cleanup;
+the live test uses existing Session cleanup. Scoped commands and opt-in gates
+are documented in `agent-shell-sh.md`. Neither real-backend test has run;
+configuration precedence, direct-sh runtime behavior and macOS remain unverified.
+No production policy/Session code, account settings or staging were changed by
+this revision. The executable-helper consolidation into `internal/shell` is now implemented.
+
+Validation after reduction: focused Codex/approval/Session unit tests passed;
+compile-only integration checks passed; `make test-integration-lint` reported
+zero issues; staged and unstaged whitespace checks passed. The two test files
+now total 378 lines, replacing the six-file harness. No real-backend test or
+live model call was run, so runtime claims remain pending validation.
+
+Executable-helper consolidation validation passed: focused shell/Codex/approval/
+Session tests, full `make pre-commit` (including race tests), integration lint
+(zero issues), and staged/unstaged whitespace checks. Direct metadata tests use
+only temporary files and a private pure predicate; no system fixtures, candidate
+execution or live backend calls were introduced. Shell runner behavior is unchanged.

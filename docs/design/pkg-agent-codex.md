@@ -324,3 +324,35 @@ The corrected notice test passed the same 20,000-run stress command above.
 The notice and keepalive tests then passed 40,000 combined repetitions with the
 race detector. `make pre-commit` passed, including lint and the full race-enabled
 test suite.
+
+## Shell startup controls
+
+Normal launch adds `allow_login_shell=false` and leaf configuration overrides
+setting `shell_environment_policy.set.BASH_ENV` and `.ENV` to empty strings.
+Other configuration keys are left to Codex. Both normal and custom launches
+receive a fresh child environment without inherited `BASH_ENV` or `ENV` entries.
+Custom app-server commands retain their exact argv; their caller owns effective
+tool-environment configuration.
+
+Every thread handshake appends the fixed POSIX sh guidance from
+[agent-shell-sh.md](agent-shell-sh.md) to participant instructions, including
+when those instructions are empty. Composition preserves the original field and
+avoids repeating an existing suffix. It requests `/bin/sh` and `login: false`;
+actual command bytes and reported cwd remain the approval evidence.
+
+Normal dependency verification checks `/bin/sh` presence, executability and
+resolved system-executable eligibility; construction performs no filesystem I/O.
+The system-directory and file-permission rules live in `internal/shell.CheckSystemExecutable`
+and are shared with approval policy; dependency error reporting stays here.
+Custom peers keep their existing command-only dependency check. This check is
+not a claim about startup behavior on every sh implementation. Approval policy
+still inspects the parent environment and Session behavior is unchanged.
+
+Deterministic tests cover launch argv, child filtering, repeated handshakes,
+custom commands, dependency rejection and reported command/cwd preservation.
+The system-prompt replay fixture's startup expectation includes the new guidance;
+its model response is historical, not evidence that a model followed this guidance.
+Direct sh runtime selection, rejection of explicit login calls, TOML map/profile
+precedence and effective tool environment remain unverified pending agreed live
+validation scope. The local Linux `/bin/sh` resolves to `/usr/bin/dash`; macOS
+has not been validated.

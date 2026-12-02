@@ -1,4 +1,4 @@
-// Package shell executes shell programs for the coderoom prompt language.
+// Package shell executes prompt-language shell programs and inspects executable metadata.
 package shell
 
 import (
