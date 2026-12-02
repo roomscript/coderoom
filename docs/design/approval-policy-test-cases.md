@@ -286,8 +286,8 @@ run. Direct sh runtime selection, an actual sh automatic approval, explicit-logi
 rejection and supported-version configuration merging/profile precedence are
 unverified. Unrelated environment keys are preserved structurally by leaf
 argv overrides; effective backend precedence still needs runtime evidence.
-macOS remains unverified. Claude implementation/validation is owned separately
-by Ed and is not established by these Codex tests.
+macOS remains unverified. Claude implementation and validation are recorded
+separately below and are not established by these Codex tests.
 
 Validation for Bill's Codex/general change: focused Codex, approval and Session
 unit tests passed. `make pre-commit` passed branding, goleak checks and lint
@@ -344,3 +344,30 @@ Session tests, full `make pre-commit` (including race tests), integration lint
 (zero issues), and staged/unstaged whitespace checks. Direct metadata tests use
 only temporary files and a private pure predicate; no system fixtures, candidate
 execution or live backend calls were introduced. Shell runner behavior is unchanged.
+
+## Claude shell guidance and environment increment
+
+Claude now filters inherited `BASH_ENV`/`ENV`, merges empty startup variables
+into session-local settings and appends POSIX syntax guidance. The existing
+Bash cwd hook and custom-command argv are preserved. Direct sh enforcement is
+outside the Claude scope; approval policy and Session behavior are unchanged.
+
+Verified on Linux with Claude Code **2.1.334**, model **haiku**, using two live
+model turns total:
+
+- `TestClientLiveShellStartupEnv` passed. Output `[||kept]` showed empty
+  `BASH_ENV`/`ENV` and preservation of an unrelated project environment variable.
+- `TestClientLiveBashCwd` passed. Approvals retained the cwd supplied by the
+  existing hook. This separate test supplies the cwd evidence; the environment
+  result does not establish automatic approval for its `printf`.
+
+The environment test now requires exact trimmed output `[||kept]` and exit
+status 0. Ada reviewed the tightened assertion but did not rerun live calls.
+Focused tests, integration compilation, lint and whitespace checks passed in
+final review; no further production changes were required.
+
+The design originally named **2.1.325**, which was not tested. Managed-settings
+precedence and macOS remain unverified. POSIX-guidance adherence also remains
+unverified because the live test supplied the exact command. The observed
+environment result is bounded evidence, not an unconditional environment
+guarantee or a change to automatic-approval eligibility.

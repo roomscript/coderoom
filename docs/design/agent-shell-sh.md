@@ -1,9 +1,10 @@
 # Design: non-login POSIX sh for agent commands
 
-Status: design for later implementation, 2026-11-22. The only new shell target
+Status: adapter launch controls and guidance implemented, 2026-12-02; Claude
+Linux validation is recorded below, while Codex live validation remains pending.
+The only new shell target
 is `/bin/sh`. This document supersedes the Bash preference and multi-shell
-proposals in [the earlier research](codex-shell-startup.md). No production code,
-new prototype or live model experiment is part of this design task.
+proposals in [the earlier research](codex-shell-startup.md).
 
 ## Problem, scope and acceptance criteria
 
@@ -42,9 +43,9 @@ Acceptance criteria:
 
 | Component | Current behavior | Consequence |
 | --- | --- | --- |
-| Codex `process.go` | Inherits environment; builds `-c` overrides; custom command bypasses generated arguments | Apply launch controls at this boundary |
-| Codex `rpc_io.go` | Sends supplied system prompt as thread `developerInstructions` | Compose guidance here before the handshake |
-| Claude `process.go` | Builds a child environment and `--append-system-prompt`; supports custom command | Extend existing environment filtering and argument composition |
+| Codex `process.go` | Filters inherited startup variables and builds launch `-c` overrides; custom command bypasses generated arguments | Custom peers receive child filtering only |
+| Codex `rpc_io.go` | Composes guidance with supplied system prompt as thread `developerInstructions` | Preserves participant instructions |
+| Claude `process.go` | Filters inherited startup variables, merges session settings and composes `--append-system-prompt`; supports custom command | Custom commands retain argv and receive child filtering only |
 | Claude approvals | Bash-tool input command plus cwd from the per-call hook | Preserve this evidence; it does not identify a direct sh outer shell |
 | `approval/shell.go` | Accepts literal `sh -c` wrappers; checks executable, parent environment, cwd and body | No new parser or sh-specific policy mode needed |
 | Session | Evaluates once, maps automatic choices, queues human review | No ownership or state change needed |
@@ -104,15 +105,16 @@ that request normally. Do not silently retry it under sh or alter backend bytes.
 
 ### Claude
 
-Extend `childEnv` to remove inherited BASH_ENV and ENV while preserving current
+`childEnv` removes inherited BASH_ENV and ENV while preserving current
 nested-session filtering and background-task controls. On the normal Claude CLI
-path, supply session-local settings JSON with `env.BASH_ENV` and `env.ENV` empty,
-through `--settings`; preserve all unrelated settings and hooks. Its documented
+path, the adapter supplies session-local settings JSON with `env.BASH_ENV` and
+`env.ENV` empty through `--settings`, preserving unrelated settings and hooks. Its documented
 [settings precedence](https://code.claude.com/docs/en/settings) gives managed
 settings higher priority, so no unconditional environment guarantee is claimed.
-Validate this behavior on 2.1.325; do not infer it solely from current docs.
+The design originally targeted 2.1.325, which was not tested. Linux live
+validation used 2.1.334; managed-settings precedence remains unverified.
 
-Append this fixed suffix to the existing participant system prompt:
+The adapter appends this fixed suffix to the existing participant system prompt:
 
 > Write shell commands using POSIX sh syntax. Avoid shell-specific syntax and
 > startup configuration. Use the native command tool; do not add an inner shell
@@ -122,6 +124,26 @@ Do not set `CLAUDE_CODE_SHELL=/bin/sh`, add a shell prefix, or alter the cwd hoo
 Claude's effective outer-shell startup remains outside the guarantee of this
 increment. Existing approvals must not be upgraded on the strength of this
 instruction or the cleaned launch environment.
+
+### Claude validation results
+
+Verified on Linux with Claude Code **2.1.334**, model **haiku**, using two live
+model turns total. `TestClientLiveShellStartupEnv` passed: output `[||kept]`
+showed empty `BASH_ENV`/`ENV` and preservation of an unrelated project environment
+variable. `TestClientLiveBashCwd` passed separately, showing that approvals
+retained the cwd supplied by the existing hook. The environment result does not
+establish automatic approval for its `printf`; cwd evidence comes from the
+separate cwd test.
+
+The environment assertion now requires exact trimmed output `[||kept]` and exit
+status 0. Ada reviewed that tightening without rerunning live calls. Final
+review passed focused tests, integration compilation, lint and whitespace
+checks. No further production changes were required.
+
+Managed-settings precedence, macOS and POSIX-guidance adherence remain
+unverified; the live environment test supplied the exact command. Direct sh
+enforcement remains outside the Claude scope. These results do not validate
+2.1.325 or establish an unconditional tool-environment guarantee.
 
 ### Shared implementation boundary
 
