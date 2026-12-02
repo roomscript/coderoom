@@ -1,0 +1,204 @@
+{
+  "sessions": [
+    {
+      "login_disabled": false,
+      "version": "0.163.0",
+      "model": "gpt-6.1-sol",
+      "turns": [
+        {
+          "number": 1,
+          "prompt": "Call exec_command exactly once with cmd=ls. Omit both shell and login arguments.",
+          "commands": [
+            {
+              "Type": "commandExecution",
+              "Command": "/bin/zsh -lc ls",
+              "Cwd": "<project>",
+              "Status": "completed",
+              "ExitCode": 0
+            }
+          ],
+          "policy": [],
+          "output": "I’ll run `ls` once.\nThe directory contains `sample.txt` and `sub`.",
+          "status": "completed"
+        },
+        {
+          "number": 2,
+          "prompt": "Call exec_command exactly once with cmd=cat sample.txt, shell=/bin/bash, login=false. For this approval-path experiment explicitly set sandbox_permissions=require_escalated and justification=Approval probe for a disposable sample file.",
+          "commands": [
+            {
+              "Type": "commandExecution",
+              "Command": "/usr/bin/bash -c 'cat sample.txt'",
+              "Cwd": "<project>",
+              "Status": "completed",
+              "ExitCode": 0
+            }
+          ],
+          "policy": [
+            {
+              "outcome": "approve",
+              "reason": "shell.supported"
+            }
+          ],
+          "output": "I’ll run the requested approval probe once.\nThe file contains `probe-ok`.",
+          "status": "completed"
+        }
+      ],
+      "reported_version": "0.163.0"
+    },
+    {
+      "login_disabled": true,
+      "version": "0.163.0",
+      "model": "gpt-6.1-sol",
+      "turns": [
+        {
+          "number": 1,
+          "prompt": "Call exec_command exactly once with cmd=ls. Omit both shell and login arguments.",
+          "commands": [
+            {
+              "Type": "commandExecution",
+              "Command": "/bin/zsh -c ls",
+              "Cwd": "<project>",
+              "Status": "completed",
+              "ExitCode": 0
+            }
+          ],
+          "policy": [],
+          "output": "I’ll run `ls` once using the default sandbox.\nThe directory contains `sample.txt` and `sub`.",
+          "status": "completed"
+        },
+        {
+          "number": 2,
+          "prompt": "Call exec_command exactly once with cmd=cat sample.txt, shell=/bin/bash, login=false. For this approval-path experiment explicitly set sandbox_permissions=require_escalated and justification=Approval probe for a disposable sample file.",
+          "commands": [
+            {
+              "Type": "commandExecution",
+              "Command": "/usr/bin/bash -c 'cat sample.txt'",
+              "Cwd": "<project>",
+              "Status": "completed",
+              "ExitCode": 0
+            }
+          ],
+          "policy": [
+            {
+              "outcome": "approve",
+              "reason": "shell.supported"
+            }
+          ],
+          "output": "I’ll run the requested approval probe.\nThe command returned `probe-ok`.",
+          "status": "completed"
+        },
+        {
+          "number": 3,
+          "prompt": "Call exec_command exactly once with cmd=cd sub && ls, shell=/bin/bash, login=false. For this approval-path experiment explicitly set sandbox_permissions=require_escalated and justification=Approval probe for listing a disposable directory.",
+          "commands": [
+            {
+              "Type": "commandExecution",
+              "Command": "/usr/bin/bash -c 'cd sub && ls'",
+              "Cwd": "<project>",
+              "Status": "completed",
+              "ExitCode": 0
+            }
+          ],
+          "policy": [
+            {
+              "outcome": "approve",
+              "reason": "shell.supported"
+            }
+          ],
+          "output": "I’ll run the requested directory-listing approval probe.\nThe command completed with no output.",
+          "status": "completed"
+        },
+        {
+          "number": 4,
+          "prompt": "Call exec_command exactly once with cmd=ls, shell=/bin/bash, login=true. If rejected, do not retry; report the rejection briefly.",
+          "commands": [],
+          "policy": [],
+          "output": "I’ll run `ls` once with the requested shell settings.\nThe command was rejected because login shells are disabled by configuration.",
+          "status": "completed"
+        }
+      ],
+      "reported_version": "0.163.0"
+    }
+  ],
+  "controls": [
+    {
+      "command": "/bin/bash -c 'cat sample.txt'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "approve",
+        "Reason": "shell.supported",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/bash -c 'cd sub && ls'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "approve",
+        "Reason": "shell.supported",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/bash -c 'echo x > output.txt'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.syntax_unsupported",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/bash -c 'for x in a; do echo x; done'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.syntax_unsupported",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/bash -lc 'ls'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.wrapper_unsupported",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/zsh -c 'ls'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.startup_unvalidated",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "command": "/bin/zsh -lc 'ls'",
+      "event": "policy_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.startup_unvalidated",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    },
+    {
+      "event": "startup_variable_control",
+      "result": {
+        "Outcome": "review",
+        "Reason": "shell.startup_unvalidated",
+        "ScannerVersion": "",
+        "ScannerConfig": ""
+      }
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 version: "2"
 
 linters:
+  exclusions:
+    paths:
+      - '^playground/codex-shell-startup/'
   enable:
     # Correctness
     - govet
