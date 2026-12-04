@@ -352,7 +352,13 @@ Deterministic tests cover launch argv, child filtering, repeated handshakes,
 custom commands, dependency rejection and reported command/cwd preservation.
 The system-prompt replay fixture's startup expectation includes the new guidance;
 its model response is historical, not evidence that a model followed this guidance.
-Direct sh runtime selection, rejection of explicit login calls, TOML map/profile
-precedence and effective tool environment remain unverified pending agreed live
-validation scope. The local Linux `/bin/sh` resolves to `/usr/bin/dash`; macOS
-has not been validated.
+The zero-model configuration test passed against Codex 0.163.0 on Linux,
+confirming merged base-setting precedence and preservation of an unrelated
+environment sentinel. On 2026-12-04 the human reported a passing two-turn
+`TestIntegCodexShApproval` (16.66 seconds), using 0.163.0, `gpt-6.1-sol` at low
+effort, with `/bin/sh` resolving to `/usr/bin/dash`. Both ordinary read prompts
+satisfied direct-sh wrapper, authoritative cwd, zero exit and matching real
+Session automatic-approval assertions. This establishes the scoped path and
+bounded guidance adherence. Explicit-login rejection, effective runtime
+environment and macOS remain unverified; unsupported profile keys were not tested.
+See [agent-shell-sh.md](agent-shell-sh.md) for commands and evidence limits.

@@ -1,10 +1,43 @@
 # Design: non-login POSIX sh for agent commands
 
-Status: adapter launch controls and guidance implemented, 2026-12-02; Claude
-Linux validation is recorded below, while Codex live validation remains pending.
+Status: adapter launch controls and guidance implemented; scoped Linux Codex
+configuration and live approval validation complete, 2026-12-04. Claude Linux
+validation is recorded below.
 The only new shell target
 is `/bin/sh`. This document supersedes the Bash preference and multi-shell
 proposals in [the earlier research](codex-shell-startup.md).
+
+## Resume checkpoint
+
+Current state, 2026-12-04:
+
+- Both adapters' launch changes and the shared executable check in
+  `internal/shell` are implemented and reviewed. Claude environment merging and
+  Bash cwd were verified on Linux, Claude Code 2.1.334, haiku. Detailed evidence
+  and limitations are in `approval-policy-test-cases.md` and
+  `pkg-agent-claude.md`. Do not repeat implementation from the historical steps
+  and review notes below.
+- Scoped Codex validation is complete on Linux. The zero-model
+  `TestIntegShConfiguration` passed against backend 0.163.0. The human ran
+  `TestIntegCodexShApproval` successfully (16.66 seconds), with backend 0.163.0,
+  `gpt-6.1-sol`, low effort and `/bin/sh` resolving to `/usr/bin/dash`.
+  Both ordinary read prompts satisfied direct-sh, cwd, exit-status and real
+  Session automatic-approval assertions. Evidence and limits appear under
+  “Reduced integration coverage after review.” No additional live run is needed
+  for this scoped validation.
+- `CODEX_VERSION` remains 0.163.0. Both scoped tests require
+  `CODEX_VERSION_OVERRIDE` to match that pin. A new Codex assistant session or
+  newer installed CLI does not change the repository pin or establish backend
+  compatibility. Normal adapter launch uses unversioned `@openai/codex` unless
+  the override is supplied. Record the actual backend version; agree a separate
+  upgrade/comparison scope before changing the pin or the validation target.
+- Claude managed-settings behavior, macOS and spontaneous POSIX-guidance
+  adherence remain unverified follow-ups. Direct sh enforcement for Claude is
+  outside scope. Codex explicit-login rejection and runtime environment
+  inspection are deferred; the configuration test proves merged settings only.
+- Ada remains architect/reviewer; Bill owns Codex/general work and shared notes;
+  Ed owns Claude. Leave staging and commits to the human. Read the repo's
+  `AGENTS.md` and `docs/code-review.md` before continuing.
 
 ## Problem, scope and acceptance criteria
 
@@ -341,6 +374,30 @@ experiment or change production behavior.
 
 ### Reduced integration coverage after review
 
+Architect validation, 2026-12-02: the scoped zero-model command below passed
+(`TestIntegShConfiguration`, 2.13 seconds). Initialize reported
+`coderoom-sh-config/0.163.0 (Ubuntu 26.4.0; x86_64)` (followed by terminal/client
+metadata). The returned merged config explicitly disabled login shells, retained
+empty entries for both startup variables, and preserved the unrelated synthetic
+sentinel despite conflicting base configuration. Go initially failed inside the
+sandbox with a Snap confinement error; the same scoped command succeeded outside
+the sandbox. No model turn was submitted. This establishes merged base-setting
+precedence only. The subsequent live result below establishes direct-sh selection
+and automatic approval; runtime environment, explicit-login rejection and macOS
+remain unverified.
+
+Human-run live validation, reported 2026-12-04: the exact scoped live command
+below passed (`TestIntegCodexShApproval`, 16.66 seconds; package 16.672 seconds).
+Output reported Linux/amd64, backend `coderoom/0.163.0` on Ubuntu 26.4.0,
+effective model `gpt-6.1-sol`, effort `low`, and resolved sh `/usr/bin/dash`.
+Review of the test assertions confirms that both `cat sample.txt` and
+`cd sub && ls` produced an accepted direct `/bin/sh` or `/usr/bin/sh` non-login
+wrapper, authoritative fixture cwd, exit status zero and a matching real approval
+callback accepted once by Session without human review. The output does not
+print which accepted sh path or quoting variant was used. This is bounded
+guidance-adherence evidence for two turns, not a general compliance guarantee.
+No additional model calls were made for this review.
+
 The permanent coverage is now two integration-tagged tests:
 
 - `internal/agent/codex/integ_shell_config_test.go`: `TestIntegShConfiguration`
@@ -378,10 +435,9 @@ A selection mismatch is reported as guidance/selection evidence, not attributed
 to the model or backend without further investigation. A passing run establishes
 only bounded observational evidence of guidance adherence.
 
-Proposed first live scope remains **pending approval**: Linux only, repository
+The human completed the proposed first live scope: Linux only, repository
 pin 0.163.0, model `gpt-6.1-sol`, low effort, the two commands above and the stated
-deadlines. macOS requires separate evidence. No live call or playground probe
-was run during this revision. After approval, scoped commands are:
+deadlines. macOS requires separate evidence. Scoped commands used were:
 
 ```sh
 # Zero model turns; disposable configuration only.

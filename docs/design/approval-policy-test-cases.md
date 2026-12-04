@@ -345,6 +345,24 @@ Session tests, full `make pre-commit` (including race tests), integration lint
 only temporary files and a private pure predicate; no system fixtures, candidate
 execution or live backend calls were introduced. Shell runner behavior is unchanged.
 
+### Codex scoped validation completion, 2026-12-04
+
+The earlier pending-runtime statements above are superseded for the scoped Linux
+checks. Ada ran the zero-model `TestIntegShConfiguration` successfully against
+0.163.0: merged settings disabled login shells, cleared both startup variables
+and retained the unrelated sentinel despite conflicting base settings.
+
+The human subsequently ran `TestIntegCodexShApproval` and supplied passing output
+(16.66 seconds), reporting Linux/amd64, backend 0.163.0 on Ubuntu 26.4.0,
+`gpt-6.1-sol`, low effort and resolved sh `/usr/bin/dash`. Reviewed assertions
+require both ordinary prompts (`cat sample.txt`, `cd sub && ls`) to produce direct
+system-sh non-login wrappers, fixture cwd, exit zero and matching real callbacks
+accepted once by Session with no human review. The log does not print the exact
+accepted wrapper variant. This completes the bounded positive-path validation;
+it does not establish universal guidance adherence, explicit-login rejection,
+runtime environment or macOS behavior. No further live call was made for review.
+Commands and detailed limits are in `agent-shell-sh.md`.
+
 ## Claude shell guidance and environment increment
 
 Claude now filters inherited `BASH_ENV`/`ENV`, merges empty startup variables
