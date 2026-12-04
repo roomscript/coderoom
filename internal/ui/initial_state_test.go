@@ -99,7 +99,7 @@ func requireInitialPresentation(t *testing.T, m Model, initial interpreter.Snaps
 	if m.colors[testAlias("ada")] != "#123456" {
 		t.Fatal("existing participant color was not initialized")
 	}
-	if m.activeApprovalID != 7 || !strings.Contains(m.room.View(), "approve existing work?") {
+	if m.presentedApproval.ID != 7 || !strings.Contains(m.room.View(), "approve existing work?") {
 		t.Fatal("existing approval was not initialized")
 	}
 	if !m.interpreterStagePresented || m.room.ComposeValue() != initial.Stage.Raw {

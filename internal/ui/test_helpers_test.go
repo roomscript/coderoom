@@ -171,7 +171,7 @@ func pushEvent(m Model, event session.Event) Model {
 		testApprovals[m.interpreter] = approval
 		m, _ = m.presentInterpreterSnapshot(interpreter.Snapshot{Approval: approval, Stage: testStages[m.interpreter]})
 	case session.ApprovalCleared:
-		if event.ID == m.activeApprovalID {
+		if event.ID == m.presentedApproval.ID {
 			delete(testApprovals, m.interpreter)
 			m, _ = m.presentInterpreterSnapshot(interpreter.Snapshot{Stage: testStages[m.interpreter]})
 		}

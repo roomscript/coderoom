@@ -15,12 +15,12 @@ import (
 
 func TestApprovalDecision_UsesInterpreterAndRendersFailure(t *testing.T) {
 	m := makeReadyModel(t)
-	m.activeApprovalID = 7
+	m.presentedApproval.ID = 7
 
-	next, _ := m.handleApprovalDecision(uiroom.ApprovalDecisionMsg{Choice: interpreter.ApprovalChoice{OptionID: "accept"}})
+	next, _ := m.handleApprovalDecision(uiroom.ApprovalDecisionMsg{ID: 7, Choice: interpreter.ApprovalChoice{OptionID: "accept"}})
 	m = next.(Model)
-	if m.activeApprovalID != 0 {
-		t.Fatalf("active approval id = %d, want 0 after enqueue", m.activeApprovalID)
+	if m.presentedApproval.ID != 7 {
+		t.Fatalf("active approval id = %d, want 7 until settlement", m.presentedApproval.ID)
 	}
 	event, ok := m.observer.queue.PullTimeout(2 * time.Second)
 	if !ok {
@@ -38,13 +38,13 @@ func TestApprovalDecision_UsesInterpreterAndRendersFailure(t *testing.T) {
 
 func TestApprovalDecision_ShutdownFailureKeepsActiveApproval(t *testing.T) {
 	m := makeReadyModel(t)
-	m.activeApprovalID = 7
+	m.presentedApproval.ID = 7
 	m.interpreter.Close()
 
-	next, _ := m.handleApprovalDecision(uiroom.ApprovalDecisionMsg{Choice: interpreter.ApprovalChoice{OptionID: "accept"}})
+	next, _ := m.handleApprovalDecision(uiroom.ApprovalDecisionMsg{ID: 7, Choice: interpreter.ApprovalChoice{OptionID: "accept"}})
 	m = next.(Model)
-	if m.activeApprovalID != 7 {
-		t.Fatalf("active approval id = %d, want 7", m.activeApprovalID)
+	if m.presentedApproval.ID != 7 {
+		t.Fatalf("active approval id = %d, want 7", m.presentedApproval.ID)
 	}
 	if !hasRecord(m, record.KindSystem, "error: resolve approval") {
 		t.Fatalf("shutdown failure was not rendered: %v", m.room.HistoryRecords())
@@ -84,8 +84,8 @@ func TestApprovalEvents_ClearActivePrompt(t *testing.T) {
 	if strings.Contains(m.room.View(), "> Approve") {
 		t.Fatalf("expected approval choices to disappear, got:\n%s", m.room.View())
 	}
-	if m.activeApprovalID != 0 {
-		t.Fatalf("active approval id = %d, want 0", m.activeApprovalID)
+	if m.presentedApproval.ID != 0 {
+		t.Fatalf("active approval id = %d, want 0", m.presentedApproval.ID)
 	}
 }
 
@@ -105,8 +105,8 @@ func TestApprovalEvents_IgnoreClearForDifferentApproval(t *testing.T) {
 	if !strings.Contains(m.room.View(), "approve?") {
 		t.Fatalf("expected mismatched clear event to preserve the visible prompt, got:\n%s", m.room.View())
 	}
-	if m.activeApprovalID != 7 {
-		t.Fatalf("active approval id = %d, want 7", m.activeApprovalID)
+	if m.presentedApproval.ID != 7 {
+		t.Fatalf("active approval id = %d, want 7", m.presentedApproval.ID)
 	}
 }
 

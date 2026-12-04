@@ -159,7 +159,7 @@ func (m Model) toggleFocus() (Model, tea.Cmd) {
 func (m Model) handleApprovalKey(msg tea.KeyPressMsg) (Model, tea.Cmd) {
 	if isCtrlKey(msg, 'c') {
 		// Treat Ctrl+C as cancel when an approval is active.
-		next, cmd, _ := m.handleApprovalMessage(approval.CancelMsg{})
+		next, cmd, _ := m.handleApprovalMessage(approval.CancelMsg{ID: m.input.approval.ID()})
 		return next, cmd
 	}
 	var cmd tea.Cmd
@@ -419,23 +419,30 @@ func (m Model) handleEditorResult(msg editor.Response) Model {
 }
 
 func (m Model) handleApprovalMessage(msg tea.Msg) (Model, tea.Cmd, bool) {
-	switch msg.(type) {
+	id := m.input.approval.ID()
+	switch msg := msg.(type) {
 	case approval.ConfirmMsg:
+		if !m.input.approval.Active() || msg.ID != id {
+			return m, nil, true
+		}
 		opt, ok := m.input.approval.SelectedOption()
 		if !ok {
 			next, focusCmd := m.ClearApproval()
 			return next, focusCmd, true
 		}
 		next, focusCmd := m.ClearApproval()
-		decisionCmd := func() tea.Msg { return ApprovalDecisionMsg{Choice: opt} }
+		decisionCmd := func() tea.Msg { return ApprovalDecisionMsg{ID: id, Choice: opt} }
 		return next, tea.Batch(focusCmd, decisionCmd), true
 	case approval.CancelMsg:
+		if !m.input.approval.Active() || msg.ID != id {
+			return m, nil, true
+		}
 		choice := interpreter.ApprovalChoice{OptionID: "decline"}
 		if approvalHasOption(m.input.approval.Options(), "cancel") {
 			choice = interpreter.ApprovalChoice{OptionID: "cancel"}
 		}
 		next, focusCmd := m.ClearApproval()
-		decisionCmd := func() tea.Msg { return ApprovalDecisionMsg{Choice: choice} }
+		decisionCmd := func() tea.Msg { return ApprovalDecisionMsg{ID: id, Choice: choice} }
 		return next, tea.Batch(focusCmd, decisionCmd), true
 	default:
 		return m, nil, false

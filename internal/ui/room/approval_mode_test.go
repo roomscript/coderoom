@@ -167,6 +167,11 @@ func TestApprovalMode_ctrlCRestoresStagedComposer(t *testing.T) {
 	if view := next.View(); !strings.Contains(view, "Participants busy: ada.") {
 		t.Fatalf("restored stage status missing: %s", view)
 	}
+	// Settlement can arrive after the room already hid the prompt on submission.
+	next, _ = next.ClearApproval()
+	if !next.IsComposerStaged() || next.ComposeValue() != "next turn" {
+		t.Fatal("settlement after submission lost staged composer")
+	}
 }
 
 func TestApprovalMode_cancelRestoresHistorySelectionState(t *testing.T) {
@@ -426,5 +431,23 @@ func assertCommandComposerRestored(t *testing.T, m Model) {
 	t.Helper()
 	if !m.IsComposerStaged() || m.ComposeValue() != "next turn" || !strings.Contains(m.View(), "Participants busy: ada.") {
 		t.Fatal("composer not restored")
+	}
+}
+
+func TestApprovalModeIgnoresDelayedInputAfterPromotion(t *testing.T) {
+	for _, key := range []tea.Key{{Code: tea.KeyEnter}, {Code: tea.KeyEsc}} {
+		t.Run(key.String(), func(t *testing.T) {
+			m := newTestModel(t).HandleResize(80, 20)
+			req := interpreter.Approval{ID: 7, Options: []interpreter.ApprovalOption{{ID: "accept"}, {ID: "decline"}}}
+			m = m.ShowApproval(req)
+			m, cmd := m.Update(tea.KeyPressMsg(key))
+			delayed := cmd()
+			req.ID = 8
+			m = m.ShowApproval(req)
+			m, cmd = m.Update(delayed)
+			if cmd != nil || !m.input.approval.Active() || m.input.approval.ID() != 8 {
+				t.Fatal("A's delayed input affected B")
+			}
+		})
 	}
 }

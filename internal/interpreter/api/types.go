@@ -102,10 +102,11 @@ type StateChanged struct{ Snapshot Snapshot }
 
 // OperationFailed reports an asynchronous interpreter operation failure.
 type OperationFailed struct {
-	Raw       string
-	Statement promptlang.ParsedStatement
-	Operation string
-	Err       error
+	ApprovalID int64 // Nonzero for a failed approval resolution.
+	Raw        string
+	Statement  promptlang.ParsedStatement
+	Operation  string
+	Err        error
 }
 
 // InputAccepted reports prompt-language input accepted for execution.

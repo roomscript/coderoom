@@ -28,12 +28,12 @@ func (e *interpreterExecutor) resolveApproval(id int64, choice ApprovalChoice) e
 func (op resolveApprovalOperation) apply(e *interpreterExecutor) {
 	choice, err := e.model.ResolveApprovalChoice(op.id, op.choice)
 	if err != nil {
-		e.publish(OperationFailed{Operation: "resolve approval", Err: err})
+		e.publish(OperationFailed{Operation: "resolve approval", ApprovalID: op.id, Err: err})
 		return
 	}
 	_, err = e.session.Execute(session.ResolveApprovalCommand{ApprovalID: op.id, Choice: choice})
 	if err != nil {
-		e.publish(OperationFailed{Operation: "resolve approval", Err: err})
+		e.publish(OperationFailed{Operation: "resolve approval", ApprovalID: op.id, Err: err})
 		return
 	}
 	e.model.ClearApproval(op.id)

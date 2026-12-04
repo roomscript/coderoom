@@ -87,6 +87,7 @@ type StagedClearMsg struct{}
 // ApprovalDecisionMsg is emitted when the user confirms an approval option.
 // The parent forwards this choice to the interpreter.
 type ApprovalDecisionMsg struct {
+	ID     int64
 	Choice interpreter.ApprovalChoice
 }
 
@@ -289,6 +290,9 @@ func (m Model) enterApprovalMode(req interpreter.Approval) Model {
 
 // ClearApproval returns to compose input mode and clears the approval prompt.
 func (m Model) ClearApproval() (Model, tea.Cmd) {
+	if m.input.kind != inputApproval {
+		return m, nil
+	}
 	m = m.exitApprovalMode()
 	if m.activeFocus == focusInput && m.input.kind == inputCompose {
 		return m.composeFocus()

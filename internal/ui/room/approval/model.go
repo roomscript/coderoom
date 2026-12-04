@@ -7,6 +7,7 @@ import (
 
 // Model holds the approval prompt and selection state.
 type Model struct {
+	id               int64
 	alias            string
 	participantColor string
 	summary          string
@@ -27,6 +28,9 @@ func New() Model { return Model{} }
 // Active reports whether an approval is currently being displayed.
 func (m Model) Active() bool { return len(m.options) > 0 }
 
+// ID returns the displayed request identity.
+func (m Model) ID() int64 { return m.id }
+
 // Summary returns the supplied action label.
 func (m Model) Summary() string { return m.summary }
 
@@ -46,6 +50,7 @@ func (m Model) SelectedOption() (interpreter.ApprovalChoice, bool) {
 
 // Set sets the approval prompt and options and resets selection to 0.
 func (m Model) Set(req interpreter.Approval) Model {
+	m.id = req.ID
 	m.alias = req.Alias.Name
 	m.kind = req.Kind
 	m.paths = append([]string(nil), req.Paths...)

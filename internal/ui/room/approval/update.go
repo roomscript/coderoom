@@ -5,10 +5,10 @@ import (
 )
 
 // ConfirmMsg is emitted when the user confirms the currently selected option.
-type ConfirmMsg struct{}
+type ConfirmMsg struct{ ID int64 }
 
 // CancelMsg is emitted when the user cancels/dismisses the approval prompt.
-type CancelMsg struct{}
+type CancelMsg struct{ ID int64 }
 
 // Update handles key navigation for approvals.
 func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
@@ -31,9 +31,9 @@ func (m Model) handleKey(key tea.KeyPressMsg) (Model, tea.Cmd) {
 	case tea.KeyPgDown:
 		return m.scrollRequest(1), nil
 	case tea.KeyEnter:
-		return m, func() tea.Msg { return ConfirmMsg{} }
+		return m, func() tea.Msg { return ConfirmMsg{ID: m.id} }
 	case tea.KeyEsc:
-		return m, func() tea.Msg { return CancelMsg{} }
+		return m, func() tea.Msg { return CancelMsg{ID: m.id} }
 	default:
 		return m, nil
 	}

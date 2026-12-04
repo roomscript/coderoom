@@ -220,6 +220,7 @@ func (m Model) handleInterpreterPresentationEvent(event interpreter.Event) (Mode
 	case interpreter.LoopStatus:
 		return m, nil, true
 	case interpreter.OperationFailed:
+		m = m.restoreApproval(event.ApprovalID)
 		m.room = m.room.AppendSystem(fmt.Sprintf("error: %s: %v", event.Operation, event.Err))
 		return m, nil, true
 	default:
@@ -258,13 +259,25 @@ func formatInputRejection(err error) string {
 }
 
 func (m Model) handleApprovalDecision(msg room.ApprovalDecisionMsg) (tea.Model, tea.Cmd) {
+	if msg.ID == 0 || msg.ID != m.presentedApproval.ID {
+		return m, nil
+	}
 	choice := msg.Choice
-	if err := m.interpreter.ResolveApproval(m.activeApprovalID, choice); err != nil {
+	if err := m.interpreter.ResolveApproval(m.presentedApproval.ID, choice); err != nil {
+		m = m.restoreApproval(msg.ID)
 		m.room = m.room.AppendSystem(fmt.Sprintf("error: resolve approval: %v", err))
 		return m, nil
 	}
-	m.activeApprovalID = 0
+	// The room hides the prompt on confirmation. Retain its identity so queued
+	// snapshots cannot reopen it before authoritative clear or replacement.
 	return m, nil
+}
+
+func (m Model) restoreApproval(id int64) Model {
+	if id != 0 && id == m.presentedApproval.ID {
+		m.room = m.room.ShowApproval(m.presentedApproval)
+	}
+	return m
 }
 
 func (m Model) forwardMessage(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -339,17 +352,17 @@ func (m Model) presentInterpreterSnapshot(snapshot interpreter.Snapshot) (Model,
 	m.toolbox, cmd = m.toolbox.SetParticipants(snapshot.Participants)
 	m = m.presentInterpreterStage(snapshot)
 	if snapshot.Approval == nil {
-		if m.activeApprovalID != 0 {
-			m.activeApprovalID = 0
+		if m.presentedApproval.ID != 0 {
+			m.presentedApproval = interpreter.Approval{}
 			m.room, _ = m.room.ClearApproval()
 		}
 		return m, cmd
 	}
-	if m.activeApprovalID == snapshot.Approval.ID {
+	if m.presentedApproval.ID == snapshot.Approval.ID {
 		return m, cmd
 	}
 	approval := snapshot.Approval
-	m.activeApprovalID = approval.ID
+	m.presentedApproval = *approval
 	req := *approval
 	m.room = m.room.ShowApproval(req)
 	return m, cmd

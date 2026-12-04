@@ -67,7 +67,7 @@ type Model struct {
 	cwd         string
 	lastSize    tea.WindowSizeMsg
 
-	activeApprovalID           int64
+	presentedApproval          interpreter.Approval
 	submissionPending          bool
 	submissionAwaitingDispatch string
 	interpreterStagePresented  bool
