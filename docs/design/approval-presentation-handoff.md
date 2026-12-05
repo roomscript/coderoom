@@ -6,8 +6,9 @@ viewport previews. [The presentation contract](approval-presentation-contract.md
 [file preview](open/file-approval-history-preview.md) and
 [generic wording](open/approval-decision-wording.md) supersede the corresponding
 proposals below. Claude Bash now receives per-call cwd evidence from its hook.
-Automatic history/lifecycle and optional persistence remain tracked in
-[issue #81](https://github.com/roomscript/coderoom/issues/81); see the
+Automatic history/lifecycle remains tracked in
+[issue #81](https://github.com/roomscript/coderoom/issues/81); optional persistence
+is separate in [issue #82](https://github.com/roomscript/coderoom/issues/82). See the
 [current backlog](approval-presentation-contract.md#remaining-approval-work).
 The dated mechanics and next-session instructions below are historical context,
 not an active implementation plan.

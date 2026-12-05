@@ -276,7 +276,7 @@ presentation contract is implemented; do not restart the field-model redesign.
 | Pending work | Tracking and boundary |
 | --- | --- |
 | Automatic-decision history and lifecycle | [Issue #81](https://github.com/roomscript/coderoom/issues/81). Unique occurrence identity across automatic/manual paths, structured decision origin/reason, canonical records and explicit cancellation, failure, backend-exit and shutdown settlement. Existing manual history is the baseline. |
-| Optional persistent audit | Also #81, a separately scoped increment. Agree on persistence and content boundaries before implementation. Metadata-only audit is the starting proposal; JSONL is not a settled requirement. |
+| Optional persistent audit | [Issue #82](https://github.com/roomscript/coderoom/issues/82), split from #81. Agree on persistence and content boundaries before implementation. Metadata-only audit is the starting proposal; JSONL is not a settled requirement. |
 | WebFetch redirect validation | [Specific policy gaps](approval-policy-test-cases.md#specific-open-work). Requires nonredirecting behavior or interception of subsequent destinations. With Gitleaks installed, incomplete validation currently declines; missing Gitleaks requests human review. |
 | Shell coverage | Same policy gaps: inspectable/trusted login startup and a broader supported grammar/options subset. Unsupported shell cases remain human-reviewed. These are separate design choices, not implied policy expansion. |
 | Scanner diagnostics | Same policy gaps: detailed per-rule finding summaries remain open; raw findings must stay out of activity output. |
@@ -294,8 +294,14 @@ boundaries, keep observers outside locks and guard successor requests by identit
 The [historical proposal](approval-presentation.md) supplies rationale and
 alternatives, not an accepted event schema or persistence contract.
 
-Recommended next design step: #81's history/lifecycle contract, followed by a
-separate persistence decision. Policy improvements can be scoped independently.
+The outcome of #81 is visible automatic approvals/declines and their reasons in
+the current room. Identity and settlement make that history trustworthy; they
+remain part of #81 rather than a separate infrastructure deliverable. Existing
+manual history remains the baseline. Disk persistence is not required for #81.
+
+Recommended next design step: #81's history/lifecycle contract. Optional
+persistence is a separate product/design decision in #82, consuming the same
+structured facts. Policy improvements can be scoped independently.
 This backlog does not authorize production implementation.
 
 ### Completed work that must not be reopened as pending

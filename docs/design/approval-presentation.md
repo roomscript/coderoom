@@ -15,8 +15,9 @@ decision wording is implemented. See the
 
 Automatic decisions still use diagnostic policy logs rather than structured
 approval records. [Issue #81](https://github.com/roomscript/coderoom/issues/81)
-tracks occurrence identity across automatic/manual paths, structured lifecycle
-facts, automatic history and a separately scoped optional audit path. Persistence
+tracks in-room automatic history, occurrence identity across automatic/manual
+paths and structured lifecycle facts. The optional audit path is tracked
+separately in [issue #82](https://github.com/roomscript/coderoom/issues/82). Persistence
 and retained-content choices require agreement; JSONL and the event/identity
 schema below are proposals, not accepted implementation contracts.
 
