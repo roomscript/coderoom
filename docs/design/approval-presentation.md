@@ -1,6 +1,34 @@
 # Approval presentation and retained decisions
 
-Status: broader proposal deferred; targeted presentation increment, 2026-11-14.
+Status: historical proposal; automatic history/audit deferred. Reconciled
+2026-12-05. The November scope and observations below are historical.
+
+## Current behavior and document boundary
+
+All manual kinds (files, commands and permissions) now use retained approval
+records and compact active panels. Full canonical evidence remains available
+in transcript export; file records have bounded viewport previews. Generic
+decision wording is implemented. See the
+[presentation contract](approval-presentation-contract.md),
+[file preview](open/file-approval-history-preview.md) and
+[wording decision](open/approval-decision-wording.md).
+
+Automatic decisions still use diagnostic policy logs rather than structured
+approval records. [Issue #81](https://github.com/roomscript/coderoom/issues/81)
+tracks occurrence identity across automatic/manual paths, structured lifecycle
+facts, automatic history and a separately scoped optional audit path. Persistence
+and retained-content choices require agreement; JSONL and the event/identity
+schema below are proposals, not accepted implementation contracts.
+
+Statements below about missing manual history, full evidence in the active panel,
+panel paging and removed presentation fields are historical. The current
+contract and the file-preview/wording decisions supersede those descriptions,
+including earlier requirements forbidding viewport previews. Do not use this
+document as a fresh implementation handoff. See the
+[current backlog](approval-presentation-contract.md#remaining-approval-work).
+
+## Historical presentation increment (2026-11-14)
+
 Scope follows [the handoff](approval-presentation-handoff.md). Approval policy
 coverage and backend permissions remain separate work.
 
@@ -9,7 +37,7 @@ Manual file changes now follow the implemented
 compact file box and retained actual decisions. The presentation-only scope
 below describes the earlier increment and continues to apply to other types.
 
-## Current scope: presentation only
+### Scope at that time: presentation only
 
 The active manual panel uses a normal participant header in its assigned color,
 followed by yellow `⚡ Approval:`, full existing request evidence and
@@ -52,7 +80,7 @@ Acceptance criteria:
 - No raw request, secret-bearing command, URL, header, patch or scanner finding
   enters the audit. All approval display paths preserve terminal escaping.
 
-## Observed implementation
+## Historical implementation observations (2026-11-14)
 
 `internal/session/approval_policy.go` evaluates policy before entering
 `approvalHub`; its SHA-256 digest includes evidence and raw backend bytes.

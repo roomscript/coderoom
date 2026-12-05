@@ -1,12 +1,12 @@
-# Approval wording: UI-only proposal
+# Approval wording: implemented UI-only decision
 
 Status: implemented, 2026-11-20. Generic approval wording confirmed.
 
 ## Scope and observed boundaries
 
-The previous implementation was reverted in full. Restart with display wording
-only. Do not change agent contracts, adapters, Session, interpreter DTOs, room
-records, policy, offered choices or backend responses.
+An earlier implementation was reverted in full. The completed replacement
+changes display wording only; agent contracts, adapters, Session, interpreter
+DTOs, room records, policy, offered choices and backend responses are unchanged.
 
 The active UI already receives option IDs and labels. Its `formatOption` in
 `internal/ui/room/approval/view.go` maps the four known IDs to display strings.
@@ -49,7 +49,7 @@ The UI uses generic approval wording. Separate plan/turn wording would
 require an additional design discussion about missing presentation inputs; it
 must not silently expand this UI-only change.
 
-## Implementation handoff after confirmation
+## Completed implementation steps
 
 1. Change the known-option strings in `formatOption`; preserve option selection,
    IDs, order, fallback and navigation.

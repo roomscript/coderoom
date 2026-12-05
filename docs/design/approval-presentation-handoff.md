@@ -1,5 +1,17 @@
 # Next session: approval presentation and identification
 
+Status: historical handoff, reconciled 2026-12-05. Manual presentation and
+retained history are implemented for every kind, with compact panels and file
+viewport previews. [The presentation contract](approval-presentation-contract.md),
+[file preview](open/file-approval-history-preview.md) and
+[generic wording](open/approval-decision-wording.md) supersede the corresponding
+proposals below. Claude Bash now receives per-call cwd evidence from its hook.
+Automatic history/lifecycle and optional persistence remain tracked in
+[issue #81](https://github.com/roomscript/coderoom/issues/81); see the
+[current backlog](approval-presentation-contract.md#remaining-approval-work).
+The dated mechanics and next-session instructions below are historical context,
+not an active implementation plan.
+
 Handoff date: 2026-11-13. The user accepts the approval implementation as a
 first pass and will start a new session using the latest coderoom. Next scope:
 make approvals recognizable on screen and identifiable in retained logs.

@@ -268,30 +268,59 @@ an approval is pending. This closes the reported keyboard-verification gap;
 it does not establish every backend response or grant-duration semantic.
 Existing staged changes were left under human ownership.
 
-## Remaining approval work: next-session handoff
+## Remaining approval work
 
-The presentation contract is implemented and the latest review reported no
-outstanding findings. Do not restart the field-model redesign. Remaining work:
+Reconciled 2026-12-05 against current source, design updates and GitHub. The
+presentation contract is implemented; do not restart the field-model redesign.
 
-- Decision wording: room currently renders generic accept as Approved by you ·
-  once. Trace each backend's actual response/grant semantics before choosing
-  accurate choice and retained-outcome wording. The existing
-  [permission handoff](approval-permissions-handoff.md) explicitly deferred this.
-- Policy coverage: WebFetch redirect interception,
-  inspectable shell startup behavior and the supported shell subset remain
-  bounded limitations. See [specific open work](approval-policy-test-cases.md#specific-open-work).
-  Unsupported cases remain human-reviewed; presentation completion does not
-  imply policy coverage completion.
-- Automatic-decision history and optional persistent audit remain deferred.
-  See [the broader proposal](approval-presentation.md); its old presentation
-  descriptions are superseded by this contract and the reading-experience doc.
-- Documentation cleanup: reconcile historical approval-presentation/handoff
-  descriptions and stale implementation instructions with the implemented
-  contract. Some older sections still describe full evidence in the panel or
-  reference removed fields. Preserve useful rationale while making current
-  behavior unambiguous. Discuss any docs/for-humans changes with the human first.
+| Pending work | Tracking and boundary |
+| --- | --- |
+| Automatic-decision history and lifecycle | [Issue #81](https://github.com/roomscript/coderoom/issues/81). Unique occurrence identity across automatic/manual paths, structured decision origin/reason, canonical records and explicit cancellation, failure, backend-exit and shutdown settlement. Existing manual history is the baseline. |
+| Optional persistent audit | Also #81, a separately scoped increment. Agree on persistence and content boundaries before implementation. Metadata-only audit is the starting proposal; JSONL is not a settled requirement. |
+| WebFetch redirect validation | [Specific policy gaps](approval-policy-test-cases.md#specific-open-work). Requires nonredirecting behavior or interception of subsequent destinations. With Gitleaks installed, incomplete validation currently declines; missing Gitleaks requests human review. |
+| Shell coverage | Same policy gaps: inspectable/trusted login startup and a broader supported grammar/options subset. Unsupported shell cases remain human-reviewed. These are separate design choices, not implied policy expansion. |
+| Scanner diagnostics | Same policy gaps: detailed per-rule finding summaries remain open; raw findings must stay out of activity output. |
 
-Recommended next step: decision wording, followed by separately scoped policy
-improvements. Keyboard interaction testing is no longer an open item based on
-the human's confirmation above. These follow-ups are recorded work, not approval
-to implement them automatically in a new session.
+No dedicated GitHub issues were found for the listed policy gaps during this
+check. There were no open PRs. These are dated observations, not live status.
+
+For #81, Session remains decision authority and owns the existing manual FIFO;
+the interpreter owns canonical transcript projection and the UI renders it.
+Define evaluation, review, committed choice, withdrawal and failure separately.
+Cancellation before commitment must not produce an automatic approval; work
+already committed or in flight must retain accurate history without implying
+response delivery or execution success. Reuse existing arbitration and cleanup
+boundaries, keep observers outside locks and guard successor requests by identity.
+The [historical proposal](approval-presentation.md) supplies rationale and
+alternatives, not an accepted event schema or persistence contract.
+
+Recommended next design step: #81's history/lifecycle contract, followed by a
+separate persistence decision. Policy improvements can be scoped independently.
+This backlog does not authorize production implementation.
+
+### Completed work that must not be reopened as pending
+
+- Retained manual history and compact panels cover files, commands and permissions.
+  [File viewport previews](open/file-approval-history-preview.md) preserve full
+  canonical evidence in transcript export.
+- [Generic decision wording](open/approval-decision-wording.md) was implemented
+  2026-11-20. Canonical room text still contains `Approved by you · once`; the
+  shared UI/export formatter displays `Approved by you`. Backend-specific grant
+  duration is not inferred and is not required for this completed wording change.
+- [Codex file autoapproval](open/codex-file-autoapproval.md) was implemented
+  2026-12-02 for complete correlated absolute targets. Incomplete evidence and
+  grant-root requests still require review.
+- [Repeated-approval UI races](open/codex-repeated-approvals.md) were reproduced
+  and fixed 2026-12-04 with deterministic tests; no backend deduplication was added.
+- [Scoped shell validation](approval-policy-test-cases.md#codex-scoped-validation-completion-2026-12-04)
+  establishes the documented Linux Codex positive paths. Claude's cwd-hook and
+  startup-environment checks also passed within their documented scope. This
+  does not establish universal guidance adherence, managed-settings precedence,
+  explicit-login rejection or macOS behavior.
+- Human confirmation closed the approval-time history interaction gap above.
+  Terminal escaping is implemented; [issue #75](https://github.com/roomscript/coderoom/issues/75)
+  is closed.
+
+Historical presentation/handoff status notices now point to the implemented
+contract and later decisions. Their dated designs remain for rationale, not
+fresh implementation instructions. `docs/for-humans/` was not changed.

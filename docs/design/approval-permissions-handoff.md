@@ -1,8 +1,10 @@
 # Bill: shared permission approval presentation
 
-Status: agreed implementation scope, 2026-11-18. Implement across Codex and
-Claude together. Ada prepared this design; production implementation belongs to
-Bill. No prototype is required.
+Status: implemented across Codex and Claude, 2026-11-18. Reconciled 2026-12-05.
+The implementation order below records the completed increment, not pending
+work. Generic choice/outcome wording was subsequently implemented in the
+[wording decision](open/approval-decision-wording.md); backend-specific grant
+duration is still not inferred. No prototype was required.
 
 Update, 2026-11-19: the implemented
 [approval presentation contract](approval-presentation-contract.md) supersedes
@@ -18,7 +20,7 @@ preservation, policy and lifecycle requirements below remain applicable.
 - docs/design/pkg-agent-approvals.md and pkg-ui-approval-display.md.
 - Current code listed below; older broad audit proposals are not this scope.
 
-## Problem and outcome
+## Problem before this increment and agreed outcome
 
 Commands and file changes retain full evidence and actual decisions in history,
 with compact active panels. ApprovalPermissions still displays evidence in the
@@ -33,7 +35,7 @@ with complete evidence and the actual outcome retained in history. The content
 must distinguish a permission grant, tool use and a plan without treating these
 as different queues or decision protocols.
 
-## Smallest shared contract
+## Historical shared contract (superseded by Presentation)
 
 Reuse ApprovalDetails.Display as complete adapter-normalized display evidence.
 Reuse Ask as the compact permission label and add display-only Explanation to
@@ -112,8 +114,9 @@ Preserve existing offered choices and backend response translation. Do not add
 accept-for-session, cancellation options, or claim grant duration. Generic
 accept/decline labels remain for this increment. In particular the existing
 retained accept wording is not evidence of a backend grant's duration; changing
-choice/outcome wording across approval types is separate work requiring a traced
-backend semantics contract.
+choice/outcome wording was separate work at the time. The later UI-only wording
+decision uses generic labels without claiming backend duration or confirmed
+interruption; it does not add a backend semantics contract.
 
 ## Implementation order and affected components
 
