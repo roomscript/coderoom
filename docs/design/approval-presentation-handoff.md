@@ -1,5 +1,8 @@
 # Next session: approval presentation and identification
 
+GET automatic-decline decisions below were superseded on 2026-12-06 by
+[human review fallback](approval-policy-test-cases.md#get-human-review-fallback-2026-12-06).
+
 Status: historical handoff, reconciled 2026-12-05. Manual presentation and
 retained history are implemented for every kind, with compact panels and file
 viewport previews. [The presentation contract](approval-presentation-contract.md),

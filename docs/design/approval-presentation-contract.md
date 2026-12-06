@@ -277,9 +277,9 @@ presentation contract is implemented; do not restart the field-model redesign.
 | --- | --- |
 | Automatic-decision history and lifecycle | [Issue #81](https://github.com/roomscript/coderoom/issues/81). Unique occurrence identity across automatic/manual paths, structured decision origin/reason, canonical records and explicit cancellation, failure, backend-exit and shutdown settlement. Existing manual history is the baseline. |
 | Optional persistent audit | [Issue #82](https://github.com/roomscript/coderoom/issues/82), split from #81. Agree on persistence and content boundaries before implementation. Metadata-only audit is the starting proposal; JSONL is not a settled requirement. |
-| WebFetch redirect validation | [Specific policy gaps](approval-policy-test-cases.md#specific-open-work). Requires nonredirecting behavior or interception of subsequent destinations. With Gitleaks installed, incomplete validation currently declines; missing Gitleaks requests human review. |
+| WebFetch redirect validation | [Specific policy gaps](approval-policy-test-cases.md#specific-open-work). Requires nonredirecting behavior or interception of subsequent destinations. Incomplete validation and missing Gitleaks request human review with an explanation. Redirect interception would extend automatic coverage; it is not required for manual approval. |
 | Shell coverage | Same policy gaps: inspectable/trusted login startup and a broader supported grammar/options subset. Unsupported shell cases remain human-reviewed. These are separate design choices, not implied policy expansion. |
-| Scanner diagnostics | Same policy gaps: detailed per-rule finding summaries remain open; raw findings must stay out of activity output. |
+| Scanner diagnostics | Same policy gaps: Bounded redacted finding counts and rule identifiers are included in manual review; raw findings stay out of activity output. |
 
 No dedicated GitHub issues were found for the listed policy gaps during this
 check. There were no open PRs. These are dated observations, not live status.

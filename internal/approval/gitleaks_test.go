@@ -2,6 +2,7 @@ package approval
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -21,6 +22,9 @@ func TestScannerFailuresAndReports(t *testing.T) {
 		{"finding", `[{"Secret":"PRIVATE"}]`, false, "get.secret_detected"},
 		{"malformed", "PRIVATE", false, "get.scanner_error"},
 		{"null", "null", false, "get.scanner_error"},
+		{"null finding", "[null]", false, "get.scanner_error"},
+		{"scalar finding", "[42]", false, "get.scanner_error"},
+		{"array finding", "[[]]", false, "get.scanner_error"},
 		{"launch", "", true, "get.scanner_error"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -43,8 +47,11 @@ func TestScannerFailuresAndReports(t *testing.T) {
 				return nil, os.WriteFile(filepath.Join(dir, "report.json"), []byte(tt.report), 0600)
 			}}
 			got := scanner.scan(context.Background(), "/fake/scanner", []byte("PRIVATE"))
-			if got.Reason != tt.reason || strings.Contains(got.Reason+got.ScannerConfig+got.ScannerVersion, "PRIVATE") {
+			if got.Reason != tt.reason {
 				t.Fatalf("got %+v", got)
+			}
+			if (got.Outcome == Approve) != (tt.reason == "get.scan_clean") {
+				t.Fatalf("unexpected outcome: %+v", got)
 			}
 			if _, err := os.Stat(scratch); !os.IsNotExist(err) {
 				t.Fatal("scratch retained")
@@ -88,7 +95,7 @@ func TestScannerTimeoutAndCancellation(t *testing.T) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}}
-	if got := scanner.scan(ctx, "/fake", nil); got != decline("get.scanner_timeout") {
+	if got := scanner.scan(ctx, "/fake", nil); got != review("get.scanner_timeout") {
 		t.Fatalf("got %+v", got)
 	}
 	ctx, cancel = context.WithTimeout(context.Background(), 20*time.Millisecond)
@@ -167,7 +174,7 @@ func TestScannerRejectsInlineSuppression(t *testing.T) {
 				t.Fatal("suppression input reached scanner")
 				return nil, nil
 			}}
-			if got := scanner.scan(context.Background(), "/scanner", []byte(input)); got != decline("get.validation_incomplete") {
+			if got := scanner.scan(context.Background(), "/scanner", []byte(input)); got != review("get.validation_incomplete") {
 				t.Fatalf("got %+v", got)
 			}
 		})
@@ -215,5 +222,39 @@ func assertScannerProfileFlags(t *testing.T, profile scannerProfile) {
 	args := strings.Join(profile.scanArgs("/scratch"), " ")
 	if profile.name == "detect-pipe" && (strings.Contains(args, "--ignore-gitleaks-allow") || strings.Contains(args, "--max-decode-depth") || strings.Contains(args, "--redact=")) {
 		t.Fatal("legacy scanner got unsupported flags")
+	}
+}
+
+func TestScannerRedactedFindingRules(t *testing.T) {
+	for _, tt := range []struct {
+		name, report string
+		count        int
+		rules        [8]string
+	}{
+		{"missing", `[{"Secret":"PRIVATE","Match":"PRIVATE","Description":"PRIVATE"}]`, 1, [8]string{}},
+		{"duplicates", `[{"RuleID":"github-pat","Secret":"PRIVATE"},{"RuleID":"github-pat"},{"RuleID":"generic-api-key"}]`, 3, [8]string{"github-pat", "generic-api-key"}},
+		{"hostile", `[{"RuleID":"bad\nPRIVATE"},{"RuleID":42},{"RuleID":null},{"RuleID":""}]`, 4, [8]string{}},
+		{"bounded", `[{"RuleID":"a"},{"RuleID":"b"},{"RuleID":"c"},{"RuleID":"d"},{"RuleID":"e"},{"RuleID":"f"},{"RuleID":"g"},{"RuleID":"h"},{"RuleID":"i"}]`, 9, [8]string{"a", "b", "c", "d", "e", "f", "g", "h"}},
+		{"long", `[{"RuleID":"` + strings.Repeat("a", 65) + `"}]`, 1, [8]string{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			scanner := Gitleaks{run: func(_ context.Context, _, dir string, _ []byte, args ...string) ([]byte, error) {
+				if len(args) == 2 && args[1] == "--help" {
+					return []byte(modernScannerHelp), nil
+				}
+				if args[0] == "version" {
+					return []byte("8.24.2"), nil
+				}
+				return nil, os.WriteFile(filepath.Join(dir, "report.json"), []byte(tt.report), 0600)
+			}}
+			got := scanner.scan(context.Background(), "/fake", nil)
+			if got.Outcome != Review || got.FindingCount != tt.count || got.FindingRules != tt.rules {
+				t.Fatalf("got %+v", got)
+			}
+			data, err := json.Marshal(got)
+			if err != nil || strings.Contains(string(data), "PRIVATE") {
+				t.Fatal("finding data escaped redaction")
+			}
+		})
 	}
 }

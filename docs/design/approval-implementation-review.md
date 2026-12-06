@@ -1,5 +1,8 @@
 # Approval implementation review, 2026-11-12
 
+GET automatic-decline decisions below were superseded on 2026-12-06 by
+[human review fallback](approval-policy-test-cases.md#get-human-review-fallback-2026-12-06).
+
 Historical review: the findings below describe successive working-tree states.
 The scanner incompatibility finding is resolved by the compatibility follow-up
 at the end; it is not a current requirement to replace Ubuntu's package.

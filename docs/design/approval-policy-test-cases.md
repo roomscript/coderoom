@@ -130,10 +130,10 @@ permissive test-only policy or scanner configuration.
 
 Check installation on each GET. Missing Gitleaks means Review
 (get.scanner_missing). Installed and successfully clean means Approve once
-(get.scan_clean). Findings decline (get.secret_detected). Launch errors,
-unsupported scanner capabilities or malformed reports decline (get.scanner_error); bounded
-scanner timeout declines (get.scanner_timeout). Incomplete/dynamic data,
-unsupported redirects and size/decode limits decline (get.validation_incomplete).
+(get.scan_clean). Findings require review (get.secret_detected). Launch errors,
+unsupported scanner capabilities or malformed reports require review (get.scanner_error); bounded
+scanner timeout requires review (get.scanner_timeout). Incomplete/dynamic data,
+unsupported redirects and size/decode limits require review (get.validation_incomplete).
 Cancellation is separate: Session returns no stale decision.
 
 Screen the reported URL and all explicit headers/body inputs. This fulfills URL
@@ -168,7 +168,7 @@ detect-pipe profile with the outcome. Use
 application-owned configuration extending the scanner's built-in default rules,
 independent of repository rules, .gitleaksignore, inline allows or inherited
 GITLEAKS_* variables. Raw and decoded input containing `gitleaks:allow`
-(case-insensitive) declines with get.validation_incomplete before scanning. This
+(case-insensitive) requires review with get.validation_incomplete before scanning. This
 conservative restriction applies even to harmless occurrences: old scanners can
 suppress findings based on this marker and have no disable flag. Never treat a
 suppressed clean result as approval. Modern suppression-disable flags provide
@@ -232,8 +232,8 @@ backend integration tests were run.
 The installed Ubuntu Gitleaks 8.16.0-1build2 was tested through the real evaluator
 with fabricated input only. Its version output is a build placeholder; capability
 detection selects detect-pipe and records version unavailable. An ordinary URL
-approves; synthetic raw/base64 tokens decline as findings; raw, percent/base64
-encoded and explicit header/body suppression markers decline as incomplete
+approves; synthetic raw/base64 tokens require review as findings; raw, percent/base64
+encoded and explicit header/body suppression markers require review as incomplete
 validation. No HTTP is sent and the package does not need replacing. These
 checks supersede the earlier version-gated smoke failure and are separate from
 the 519 historical requests. Fake executables test both CLI profiles and failure
@@ -250,6 +250,25 @@ completed validation.
 
 ## Specific open work
 
+### GET human review fallback (2026-12-06)
+
+`TestApprovalPolicyGETRequiresHumanReview` verifies that redirect-capable input
+requires review without scanning, and a synthetic finding requires review after
+one scan. Both human accept and decline resolve through the existing FIFO.
+The public finAPI URL is a test input, not evidence of a redirect or secret.
+This supersedes earlier automatic-decline decisions for GET screening.
+
+Session prepends a static screening warning while preserving original explanation,
+evidence, options and diagnostic identity. Findings include a total count and at
+most eight unique rule IDs (1–64 ASCII letters, digits, dot, underscore or hyphen,
+starting with a letter or digit). Malformed IDs are omitted; raw secrets, matches,
+descriptions, report JSON and subprocess errors are never copied into warnings.
+Non-object report entries are scanner failures, never clean results. Missing
+metadata still produces a generic possible-secret warning. Scanner-local timeout
+requires review; owning cancellation withdraws without a new prompt.
+
+### Other coverage gaps
+
 - WebFetch needs a nonredirecting mode or an interceptable redirect request to
   complete validation beyond its first URL. Implicit headers alone do not
   disable ordinary GET screening.
@@ -261,9 +280,9 @@ completed validation.
 - Broader options, revision grammar, glob/escape expansion, loops, redirections,
   test/build execution and writes through shell commands are outside this subset.
   They remain human-reviewed, not silently treated as implemented.
-- Scanner rules detect known patterns, not every possible secret. Version/rule
-  identity is recorded; detailed per-rule finding summaries and presentation
-  redesign remain open work. Raw findings are never included in activity.
+- Scanner rules detect known patterns, not every possible secret. Scanner identity
+  is recorded; bounded redacted rule summaries appear in manual evidence.
+  Raw findings are never included in activity.
 
 ## POSIX sh launch increment (Codex/general)
 

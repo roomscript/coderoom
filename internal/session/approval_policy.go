@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/roomscript/coderoom/internal/agent"
 	"github.com/roomscript/coderoom/internal/approval"
@@ -44,7 +45,52 @@ func (s *Session) decideApproval(ctx context.Context, alias participant.Alias, r
 	if automatic {
 		return agent.ApprovalDecision{Choice: choice}, nil
 	}
-	return s.requestManualApproval(ctx, alias, identity, req, listener)
+	return s.requestManualApproval(ctx, alias, identity, enrichPolicyReview(req, result), listener)
+}
+
+func enrichPolicyReview(req agent.ApprovalRequest, result approval.Result) agent.ApprovalRequest {
+	var warning string
+	switch result.Reason {
+	case "get.secret_detected":
+		warning = "Automatic screening detected a possible secret in the outbound request. Review before approving."
+	case "get.validation_incomplete":
+		warning = "Automatic screening could not fully validate outbound data or redirect destinations. Review this request."
+	case "get.scanner_missing":
+		warning = "Automatic screening is unavailable because the scanner is not installed. Review this request."
+	case "get.scanner_error", "get.scanner_timeout":
+		warning = "Automatic screening could not complete. Review this request."
+	default:
+		return req
+	}
+	req.Presentation.Explanation = appendPolicyText(warning, req.Presentation.Explanation)
+	if result.Reason == "get.secret_detected" && result.FindingCount > 0 {
+		req.Presentation.Evidence = appendPolicyText(req.Presentation.Evidence, policyFindingSummary(result))
+	}
+	return req
+}
+
+func policyFindingSummary(result approval.Result) string {
+	details := fmt.Sprintf("Scanner findings: %d", result.FindingCount)
+	var rules []string
+	for _, rule := range result.FindingRules {
+		if rule != "" {
+			rules = append(rules, rule)
+		}
+	}
+	if len(rules) > 0 {
+		details += "; rules (up to 8): " + strings.Join(rules, ", ")
+	}
+	return details
+}
+
+func appendPolicyText(first, second string) string {
+	if first == "" {
+		return second
+	}
+	if second == "" {
+		return first
+	}
+	return first + "\n\n" + second
 }
 
 func approvalIdentity(e agent.ApprovalDetails) string {

@@ -33,14 +33,14 @@ func (Gitleaks) Discover() bool { _, err := exec.LookPath("gitleaks"); return er
 func (g Gitleaks) Scan(ctx context.Context, input []byte) Result {
 	path, err := exec.LookPath("gitleaks")
 	if err != nil {
-		return decline("get.scanner_error")
+		return review("get.scanner_error")
 	}
 	path, err = filepath.Abs(path)
 	if err != nil {
-		return decline("get.scanner_error")
+		return review("get.scanner_error")
 	}
 	if !scannerPathSafe(path, g.root) {
-		return decline("get.scanner_error")
+		return review("get.scanner_error")
 	}
 	return g.scan(ctx, path, input)
 }
@@ -48,17 +48,20 @@ func (g Gitleaks) Scan(ctx context.Context, input []byte) Result {
 var scannerVersion = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+$`)
 
 func (g Gitleaks) scan(ctx context.Context, path string, input []byte) (result Result) {
-	result = decline("get.scanner_error")
-	// Legacy releases honor inline suppression without an off switch. Refuse
-	// directives before scanning rather than trusting a suppressed clean report.
+	result = review("get.scanner_error")
+	// Legacy releases honor inline suppression without an off switch. Request
+	// review before scanning rather than trusting a suppressed clean report.
 	if bytes.Contains(bytes.ToLower(input), []byte("gitleaks:allow")) {
-		return decline("get.validation_incomplete")
+		return review("get.validation_incomplete")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	defer func() {
 		if ctx.Err() != nil {
-			result = decline("get.scanner_timeout")
+			result.Outcome = Review
+			result.Reason = "get.scanner_timeout"
+			result.FindingCount = 0
+			result.FindingRules = [8]string{}
 		}
 	}()
 	dir, err := os.MkdirTemp("", "coderoom-gitleaks-")
@@ -170,8 +173,10 @@ func runGitleaksScan(ctx context.Context, run scannerRunner, path, dir string, i
 		return result
 	}
 	if len(findings) > 0 {
-		result.Outcome = Decline
+		result.Outcome = Review
 		result.Reason = "get.secret_detected"
+		result.FindingCount = len(findings)
+		result.FindingRules = findingRules(findings)
 		return result
 	}
 	if findingsExit {
@@ -196,7 +201,38 @@ func readScannerReport(dir string) ([]json.RawMessage, bool) {
 	if json.Unmarshal(data, &findings) != nil || strings.TrimSpace(string(data)) == "null" {
 		return nil, false
 	}
+	for _, finding := range findings {
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(finding, &fields) != nil || fields == nil {
+			return nil, false
+		}
+	}
 	return findings, true
+}
+
+var scannerRuleID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$`)
+
+func findingRules(findings []json.RawMessage) (rules [8]string) {
+	count := 0
+	for _, finding := range findings {
+		var fields struct{ RuleID string }
+		if json.Unmarshal(finding, &fields) != nil || !scannerRuleID.MatchString(fields.RuleID) {
+			continue
+		}
+		duplicate := false
+		for _, rule := range rules {
+			duplicate = duplicate || rule == fields.RuleID
+		}
+		if duplicate {
+			continue
+		}
+		rules[count] = fields.RuleID
+		count++
+		if count == len(rules) {
+			break
+		}
+	}
+	return rules
 }
 
 // Kill the scanner process group on cancellation and always reap the direct

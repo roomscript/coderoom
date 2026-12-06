@@ -15,8 +15,64 @@ import (
 	"time"
 
 	"github.com/roomscript/coderoom/internal/agent"
+	"github.com/roomscript/coderoom/internal/agent/echo"
 	"github.com/roomscript/coderoom/internal/approval"
+	roomconfig "github.com/roomscript/coderoom/internal/config"
+	"github.com/roomscript/coderoom/internal/session"
 )
+
+type webFetchReviewObserver struct {
+	s        *session.Session
+	choice   agent.ApprovalOption
+	requests chan agent.ApprovalRequest
+}
+
+func (o *webFetchReviewObserver) OnEvent(event session.Event) {
+	if event, ok := event.(session.ApprovalRequested); ok {
+		o.requests <- event.Req
+		_, _ = o.s.Execute(session.ResolveApprovalCommand{ApprovalID: event.ID, Choice: o.choice})
+	}
+}
+
+func TestWebFetchSessionHumanReviewResponse(t *testing.T) {
+	for _, tt := range []struct {
+		choice   agent.ApprovalOption
+		behavior string
+	}{
+		{agent.OptionAccept, "allow"}, {agent.OptionDecline, "deny"},
+	} {
+		t.Run(string(tt.choice), func(t *testing.T) {
+			obs := &webFetchReviewObserver{choice: tt.choice, requests: make(chan agent.ApprovalRequest, 1)}
+			s := session.New(session.WithApprovalPolicy(t.TempDir()), session.WithObserver(obs),
+				session.WithAgentFactory(func(*session.Session, roomconfig.ParticipantConfig) (agent.Agent, error) { return echo.New(), nil }))
+			obs.s = s
+			defer s.Shutdown()
+			if _, err := s.Execute(session.InviteCommand{Alias: "reviewer"}); err != nil {
+				t.Fatal(err)
+			}
+			person, ok := s.ParticipantByName("reviewer")
+			if !ok {
+				t.Fatal("participant missing")
+			}
+			input := `{"url":"https://documentation.finapi.io/webform","unknown":"preserved"}`
+			sent, _ := runPermission(t, canUseToolLine("WebFetch", input, `[]`), WithApprovalListener(s.ApprovalListener(person.Alias)))
+			if sent.Behavior != tt.behavior {
+				t.Fatalf("got %s", sent.Behavior)
+			}
+			select {
+			case req := <-obs.requests:
+				if !strings.Contains(req.Presentation.Explanation, "Automatic screening") {
+					t.Fatal("warning missing")
+				}
+				if !strings.Contains(req.Presentation.Evidence, "preserved") {
+					t.Fatal("unknown input lost")
+				}
+			default:
+				t.Fatal("request bypassed manual review")
+			}
+		})
+	}
+}
 
 func TestApprovalEvidencePreservesFullInput(t *testing.T) {
 	raw := []byte(`{"tool_name":"Bash","input":{"command":"echo ` + strings.Repeat("x", 300) + `"},"unknownSafetyField":{"expansion":"host"}}`)

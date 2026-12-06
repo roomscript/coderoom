@@ -23,12 +23,12 @@ func TestOperationDecisions(t *testing.T) {
 		{"partial files", agent.FileOperation{Paths: []string{"file"}}, true, review("policy.evidence_incomplete")},
 		{"empty file targets", agent.FileOperation{AllTargetsKnown: true}, true, review("policy.evidence_incomplete")},
 		{"GET missing scanner", agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, false, review("get.scanner_missing")},
-		{"GET installed scanner", agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, true, Result{Outcome: Decline, Reason: "get.scanner_error"}},
+		{"GET installed scanner", agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, true, Result{Outcome: Review, Reason: "get.scanner_error"}},
 		{"other HTTP method", agent.HTTPOperation{Method: "POST"}, true, review("get.method_unsupported")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("PATH", t.TempDir())
-			p := Policy{Scanner: &fakeScanner{installed: tt.gitleaksInstalled, result: decline("get.scanner_error")}}
+			p := Policy{Scanner: &fakeScanner{installed: tt.gitleaksInstalled, result: review("get.scanner_error")}}
 			if got := p.Evaluate(context.Background(), tt.operation); got != tt.want {
 				t.Fatalf("result = %+v; want %+v", got, tt.want)
 			}

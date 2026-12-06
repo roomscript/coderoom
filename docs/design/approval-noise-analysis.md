@@ -1,5 +1,8 @@
 # Approval noise: observed causes and proposed direction
 
+GET automatic-decline decisions below were superseded on 2026-12-06 by
+[human review fallback](approval-policy-test-cases.md#get-human-review-fallback-2026-12-06).
+
 Status: analysis with initial implementation, 2026-11-11. Historical observations
 and estimates below are retained. Implemented behavior, replay results and
 limitations are documented in approval-policy-test-cases.md.

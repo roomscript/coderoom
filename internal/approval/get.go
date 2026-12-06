@@ -34,7 +34,7 @@ func (p Policy) evaluateHTTP(ctx context.Context, op agent.HTTPOperation) Result
 	}
 	input, ok := getInput(op)
 	if !ok {
-		return decline("get.validation_incomplete")
+		return review("get.validation_incomplete")
 	}
 	result := scanner.Scan(ctx, input)
 	if ctx.Err() != nil {
@@ -164,8 +164,6 @@ func applyCurlValue(op *agent.HTTPOperation, option, value string) Result {
 	op.Headers[key] = value
 	return approve("shell.supported")
 }
-
-func decline(reason string) Result { return Result{Outcome: Decline, Reason: reason} }
 
 // Curl's optional config can add redirects, uploads or outbound data. Explicit
 // -q as the first argument disables it; otherwise require known absent files.

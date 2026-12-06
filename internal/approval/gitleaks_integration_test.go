@@ -24,11 +24,11 @@ func TestInstalledGitleaksGET(t *testing.T) {
 		outcome             Outcome
 	}{
 		{"clean", "public", "get.scan_clean", Approve},
-		{"synthetic token", token, "get.secret_detected", Decline},
-		{"encoded token", base64.StdEncoding.EncodeToString([]byte(token)), "get.secret_detected", Decline},
-		{"token with suppression", token + " gitleaks:allow", "get.validation_incomplete", Decline},
-		{"percent encoded suppression", token + "%20gitleaks%3Aallow", "get.validation_incomplete", Decline},
-		{"base64 encoded suppression", base64.StdEncoding.EncodeToString([]byte(token + " gitleaks:allow")), "get.validation_incomplete", Decline},
+		{"synthetic token", token, "get.secret_detected", Review},
+		{"encoded token", base64.StdEncoding.EncodeToString([]byte(token)), "get.secret_detected", Review},
+		{"token with suppression", token + " gitleaks:allow", "get.validation_incomplete", Review},
+		{"percent encoded suppression", token + "%20gitleaks%3Aallow", "get.validation_incomplete", Review},
+		{"base64 encoded suppression", base64.StdEncoding.EncodeToString([]byte(token + " gitleaks:allow")), "get.validation_incomplete", Review},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			op := agent.HTTPOperation{Method: "GET", URL: "https://example.com/?value=" + tt.query}
@@ -49,7 +49,7 @@ func TestInstalledGitleaksGET(t *testing.T) {
 		{Method: "GET", URL: "https://example.com", Headers: map[string]string{"X-Input": token + " gitleaks:allow"}},
 		{Method: "GET", URL: "https://example.com", Body: url.QueryEscape(token + " gitleaks:allow")},
 	} {
-		if got := (Policy{}).Evaluate(context.Background(), op); got != decline("get.validation_incomplete") {
+		if got := (Policy{}).Evaluate(context.Background(), op); got != review("get.validation_incomplete") {
 			t.Fatalf("got %+v", got)
 		}
 	}

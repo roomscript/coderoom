@@ -35,10 +35,10 @@ func TestGETDecisions(t *testing.T) {
 	}{
 		{"missing", false, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, Result{}, review("get.scanner_missing"), 0},
 		{"clean", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, approve("get.scan_clean"), approve("get.scan_clean"), 1},
-		{"finding", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, decline("get.secret_detected"), decline("get.secret_detected"), 1},
-		{"redirect", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", FollowsRedirects: true}, Result{}, decline("get.validation_incomplete"), 0},
-		{"dynamic", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", Dynamic: true}, Result{}, decline("get.validation_incomplete"), 0},
-		{"bad URL", true, agent.HTTPOperation{Method: "GET", URL: "file:///private"}, Result{}, decline("get.validation_incomplete"), 0},
+		{"finding", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, review("get.secret_detected"), review("get.secret_detected"), 1},
+		{"redirect", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", FollowsRedirects: true}, Result{}, review("get.validation_incomplete"), 0},
+		{"dynamic", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", Dynamic: true}, Result{}, review("get.validation_incomplete"), 0},
+		{"bad URL", true, agent.HTTPOperation{Method: "GET", URL: "file:///private"}, Result{}, review("get.validation_incomplete"), 0},
 		{"method", true, agent.HTTPOperation{Method: "POST"}, Result{}, review("get.method_unsupported"), 0},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -65,7 +65,7 @@ func TestGETExplicitInputsAndWrappers(t *testing.T) {
 		}
 	}
 	for _, command := range []string{"curl -L https://example.com", "curl -H @secrets https://example.com"} {
-		if got := p.Evaluate(context.Background(), agent.CommandOperation{Command: command, Cwd: p.ProjectRoot}); got != decline("get.validation_incomplete") {
+		if got := p.Evaluate(context.Background(), agent.CommandOperation{Command: command, Cwd: p.ProjectRoot}); got != review("get.validation_incomplete") {
 			t.Fatalf("got %+v", got)
 		}
 	}
@@ -92,9 +92,9 @@ func TestCurlConfigAndDuplicateHeaders(t *testing.T) {
 		command string
 		outcome Outcome
 	}{
-		{"curl https://example.com", Decline},
+		{"curl https://example.com", Review},
 		{"curl -q -H 'X-Test: PRIVATE_FIRST' -H 'X-Test: PRIVATE_SECOND' https://example.com", Approve},
-		{"curl \"$URL\"", Decline},
+		{"curl \"$URL\"", Review},
 	} {
 		t.Run(tt.command, func(t *testing.T) {
 			got := p.Evaluate(context.Background(), agent.CommandOperation{Command: tt.command, Cwd: p.ProjectRoot})

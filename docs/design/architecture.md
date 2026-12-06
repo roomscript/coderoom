@@ -350,9 +350,9 @@ syntax, unknown cwd or startup behavior goes to human review.
 GET screening invokes optional local Gitleaks with bounded input/time, isolated
 configuration and redacted results. Capability discovery supports both modern
 stdin and Ubuntu detect --pipe; version formatting does not gate eligibility.
-Raw/decoded inline suppression markers decline as incomplete validation.
+Raw/decoded inline suppression markers require review as incomplete validation.
 Missing installation means review; a complete
-clean scan approves once; findings and validation failures decline. Screening
+clean scan approves once; findings and validation failures require human review with a redacted explanation. Screening
 covers URL data and explicit outbound inputs, not proof of all implicit backend
 traffic. Dynamic data and uninspectable redirects remain incomplete validation.
 The evaluator never executes candidate shell commands or sends candidate HTTP.

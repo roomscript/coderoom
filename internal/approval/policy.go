@@ -26,6 +26,9 @@ type Result struct {
 	Reason         string
 	ScannerVersion string
 	ScannerConfig  string
+	FindingCount   int
+	// FindingRules contains at most eight validated rule IDs, copied by value.
+	FindingRules [8]string
 }
 
 // Policy contains only inputs used by the current rules.
