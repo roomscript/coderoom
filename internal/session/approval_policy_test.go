@@ -237,6 +237,33 @@ func TestDefaultApprovalPolicyShell(t *testing.T) {
 
 type waitingGETScanner struct{ started chan struct{} }
 
+type cleanGETScanner struct{ calls int }
+
+func (*cleanGETScanner) Discover() bool { return true }
+func (s *cleanGETScanner) Scan(context.Context, []byte) approval.Result {
+	s.calls++
+	return approval.Result{Outcome: approval.Approve, Reason: "get.scan_clean"}
+}
+
+func TestApprovalPolicyRedirectCleanBypassesHumanReview(t *testing.T) {
+	manualRequests := 0
+	s := New(WithApprovalPolicy(t.TempDir()), WithObserver(approvalAuditObserver(func(event Event) {
+		if _, ok := event.(ApprovalRequested); ok {
+			manualRequests++
+		}
+	})))
+	defer s.Shutdown()
+	scanner := &cleanGETScanner{}
+	s.approvalPolicy.Scanner = scanner
+	alias := registerIdleBeforeReadyParticipant(t, s)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	got, err := s.ApprovalListener(alias).Decide(ctx, getReviewRequest(true))
+	if err != nil || got.Choice != agent.OptionAccept || manualRequests != 0 || scanner.calls != 1 {
+		t.Fatalf("decision=%+v err=%v manual=%d scans=%d", got, err, manualRequests, scanner.calls)
+	}
+}
+
 type findingGETScanner struct{ calls int }
 
 func (*findingGETScanner) Discover() bool { return true }
@@ -252,7 +279,7 @@ func TestApprovalPolicyGETRequiresHumanReview(t *testing.T) {
 			redirects    bool
 			scanCalls    int
 		}{
-			{"WebFetch redirect validation", "get.validation_incomplete", true, 0},
+			{"WebFetch redirect finding", "get.secret_detected", true, 1},
 			{"scanner finding", "get.secret_detected", false, 1},
 		} {
 			t.Run(tt.name, func(t *testing.T) {
@@ -263,7 +290,7 @@ func TestApprovalPolicyGETRequiresHumanReview(t *testing.T) {
 					switch event := event.(type) {
 					case ApprovalRequested:
 						manualRequests++
-						assertGETReviewWarning(t, event.Req, tt.redirects)
+						assertGETReviewWarning(t, event.Req)
 						s.approvals.resolve(event.ID, choice)
 					case AgentLog:
 						logs = append(logs, event.Text)
@@ -316,12 +343,12 @@ func assertGETReviewLogs(t *testing.T, logs []string, reason string) {
 	}
 }
 
-func assertGETReviewWarning(t *testing.T, req agent.ApprovalRequest, redirects bool) {
+func assertGETReviewWarning(t *testing.T, req agent.ApprovalRequest) {
 	t.Helper()
 	if !strings.Contains(req.Presentation.Explanation, "Automatic screening") {
 		t.Error("manual request lacks screening warning")
 	}
-	if !redirects && !strings.Contains(req.Presentation.Evidence, "Scanner findings: 2") {
+	if !strings.Contains(req.Presentation.Evidence, "Scanner findings: 2") {
 		t.Error("manual request lacks finding summary")
 	}
 }

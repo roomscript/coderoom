@@ -2,6 +2,7 @@ package approval
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -36,7 +37,6 @@ func TestGETDecisions(t *testing.T) {
 		{"missing", false, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, Result{}, review("get.scanner_missing"), 0},
 		{"clean", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, approve("get.scan_clean"), approve("get.scan_clean"), 1},
 		{"finding", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com"}, review("get.secret_detected"), review("get.secret_detected"), 1},
-		{"redirect", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", FollowsRedirects: true}, Result{}, review("get.validation_incomplete"), 0},
 		{"dynamic", true, agent.HTTPOperation{Method: "GET", URL: "https://example.com", Dynamic: true}, Result{}, review("get.validation_incomplete"), 0},
 		{"bad URL", true, agent.HTTPOperation{Method: "GET", URL: "file:///private"}, Result{}, review("get.validation_incomplete"), 0},
 		{"method", true, agent.HTTPOperation{Method: "POST"}, Result{}, review("get.method_unsupported"), 0},
@@ -55,7 +55,7 @@ func TestGETExplicitInputsAndWrappers(t *testing.T) {
 	p := fixture(t)
 	scanner := &fakeScanner{installed: true, result: approve("get.scan_clean")}
 	p.Scanner = scanner
-	for _, command := range []string{"curl -s -H 'Authorization: PRIVATE' 'https://example.com?q=%50%52%49%56%41%54%45'", "/bin/sh -c 'curl -X GET https://example.com'"} {
+	for _, command := range []string{"curl -s -H 'Authorization: PRIVATE' 'https://example.com?q=%50%52%49%56%41%54%45'", "/bin/sh -c 'curl -X GET https://example.com'", "curl -L https://example.com", "curl --location https://example.com"} {
 		got := p.Evaluate(context.Background(), agent.CommandOperation{Command: command, Cwd: p.ProjectRoot})
 		if got.Outcome != Approve || scanner.calls == 0 {
 			t.Fatalf("got %+v", got)
@@ -64,9 +64,43 @@ func TestGETExplicitInputsAndWrappers(t *testing.T) {
 			t.Fatal("outbound input missing")
 		}
 	}
-	for _, command := range []string{"curl -L https://example.com", "curl -H @secrets https://example.com"} {
+	for _, command := range []string{"curl -H @secrets https://example.com"} {
 		if got := p.Evaluate(context.Background(), agent.CommandOperation{Command: command, Cwd: p.ProjectRoot}); got != review("get.validation_incomplete") {
 			t.Fatalf("got %+v", got)
+		}
+	}
+}
+
+func TestCurlRedirectFindingAndUnknownCwd(t *testing.T) {
+	p := fixture(t)
+	scanner := &fakeScanner{installed: true, result: review("get.secret_detected")}
+	p.Scanner = scanner
+	got := p.Evaluate(context.Background(), agent.CommandOperation{Command: "curl -q -L https://example.com", Cwd: p.ProjectRoot})
+	if got != scanner.result || scanner.calls != 1 {
+		t.Fatalf("got %+v calls %d", got, scanner.calls)
+	}
+	scanner.calls = 0
+	got = p.Evaluate(context.Background(), agent.CommandOperation{Command: "curl -q -L https://example.com"})
+	if got.Outcome != Review || scanner.calls != 0 {
+		t.Fatalf("unknown cwd: got %+v calls %d", got, scanner.calls)
+	}
+}
+
+func TestGETRedirectScreening(t *testing.T) {
+	for _, redirects := range []bool{false, true} {
+		for _, result := range []Result{approve("get.scan_clean"), review("get.secret_detected")} {
+			t.Run(string(result.Outcome)+"/redirects="+fmt.Sprint(redirects), func(t *testing.T) {
+				op := agent.HTTPOperation{Method: "GET", URL: "https://example.com?q=PRIVATE", Headers: map[string]string{"X-Test": "explicit header"}, Body: "explicit body", FollowsRedirects: redirects}
+				scanner := &fakeScanner{installed: true, result: result}
+				if got := (Policy{Scanner: scanner}).Evaluate(context.Background(), op); got != result || scanner.calls != 1 {
+					t.Fatalf("got %+v calls %d", got, scanner.calls)
+				}
+				for _, value := range []string{op.URL, "X-Test: explicit header", op.Body} {
+					if !strings.Contains(string(scanner.input), value) {
+						t.Fatalf("scanner input missing %q", value)
+					}
+				}
+			})
 		}
 	}
 }
@@ -92,9 +126,9 @@ func TestCurlConfigAndDuplicateHeaders(t *testing.T) {
 		command string
 		outcome Outcome
 	}{
-		{"curl https://example.com", Review},
-		{"curl -q -H 'X-Test: PRIVATE_FIRST' -H 'X-Test: PRIVATE_SECOND' https://example.com", Approve},
-		{"curl \"$URL\"", Review},
+		{"curl -L https://example.com", Review},
+		{"curl -q -L -H 'X-Test: PRIVATE_FIRST' -H 'X-Test: PRIVATE_SECOND' https://example.com", Approve},
+		{"curl -L \"$URL\"", Review},
 	} {
 		t.Run(tt.command, func(t *testing.T) {
 			got := p.Evaluate(context.Background(), agent.CommandOperation{Command: tt.command, Cwd: p.ProjectRoot})

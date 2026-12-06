@@ -1,5 +1,11 @@
 # Bill: ask the human when GET screening cannot approve
 
+Update, 2026-12-06: the human subsequently agreed that redirect capability alone
+must not prevent automatic approval of clean reported outbound data. The
+[redirect screening handoff](get-redirect-screening-handoff.md) supersedes this
+document's redirect-only review examples and zero-scan test expectations.
+Findings, screening failures and genuinely incomplete input still ask as below.
+
 Status: implementation handoff, 2026-12-06. The human requested this change and
 the reproduction tests. This handoff specifies production work for Bill; Ada
 has changed only the reproduction tests and documentation.

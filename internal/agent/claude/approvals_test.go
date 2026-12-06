@@ -34,14 +34,19 @@ func (o *webFetchReviewObserver) OnEvent(event session.Event) {
 	}
 }
 
-func TestWebFetchSessionHumanReviewResponse(t *testing.T) {
+func TestWebFetchSessionScreeningResponse(t *testing.T) {
 	for _, tt := range []struct {
+		name     string
 		choice   agent.ApprovalOption
 		behavior string
+		finding  bool
 	}{
-		{agent.OptionAccept, "allow"}, {agent.OptionDecline, "deny"},
+		{"clean", agent.OptionDecline, "allow", false},
+		{"finding accept", agent.OptionAccept, "allow", true},
+		{"finding decline", agent.OptionDecline, "deny", true},
 	} {
-		t.Run(string(tt.choice), func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
+			installWebFetchScanner(t, tt.finding)
 			obs := &webFetchReviewObserver{choice: tt.choice, requests: make(chan agent.ApprovalRequest, 1)}
 			s := session.New(session.WithApprovalPolicy(t.TempDir()), session.WithObserver(obs),
 				session.WithAgentFactory(func(*session.Session, roomconfig.ParticipantConfig) (agent.Agent, error) { return echo.New(), nil }))
@@ -59,19 +64,56 @@ func TestWebFetchSessionHumanReviewResponse(t *testing.T) {
 			if sent.Behavior != tt.behavior {
 				t.Fatalf("got %s", sent.Behavior)
 			}
-			select {
-			case req := <-obs.requests:
-				if !strings.Contains(req.Presentation.Explanation, "Automatic screening") {
-					t.Fatal("warning missing")
-				}
-				if !strings.Contains(req.Presentation.Evidence, "preserved") {
-					t.Fatal("unknown input lost")
-				}
-			default:
-				t.Fatal("request bypassed manual review")
-			}
+			assertWebFetchReview(t, obs.requests, tt.finding)
 		})
 	}
+}
+
+func assertWebFetchReview(t *testing.T, requests <-chan agent.ApprovalRequest, finding bool) {
+	t.Helper()
+	select {
+	case req := <-requests:
+		if !finding {
+			t.Fatal("clean request entered manual review")
+		}
+		if !strings.Contains(req.Presentation.Explanation, "Automatic screening") {
+			t.Fatal("warning missing")
+		}
+		for _, value := range []string{"preserved", "github-pat"} {
+			if !strings.Contains(req.Presentation.Evidence, value) {
+				t.Fatalf("evidence missing %q", value)
+			}
+		}
+	default:
+		if finding {
+			t.Fatal("request bypassed manual review")
+		}
+	}
+}
+
+func installWebFetchScanner(t *testing.T, finding bool) {
+	t.Helper()
+	dir := t.TempDir()
+	report, exit := "[]", "0"
+	if finding {
+		report, exit = `[{"RuleID":"github-pat"}]`, "42"
+	}
+	script := `#!/bin/sh
+if [ "$2" = --help ]; then
+ echo 'gitleaks stdin --config --report-format --report-path --redact --exit-code --no-banner --ignore-gitleaks-allow --max-decode-depth'
+ exit
+fi
+if [ "$1" = version ]; then echo 8.24.2; exit; fi
+for arg do
+ case "$arg" in --report-path=*) report=${arg#--report-path=};; esac
+done
+/bin/cat >/dev/null
+echo '` + report + `' > "$report"
+exit ` + exit + "\n"
+	if err := os.WriteFile(filepath.Join(dir, "gitleaks"), []byte(script), 0700); err != nil { //nolint:gosec // trusted executable fixture
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func TestApprovalEvidencePreservesFullInput(t *testing.T) {

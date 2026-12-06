@@ -54,7 +54,7 @@ func enrichPolicyReview(req agent.ApprovalRequest, result approval.Result) agent
 	case "get.secret_detected":
 		warning = "Automatic screening detected a possible secret in the outbound request. Review before approving."
 	case "get.validation_incomplete":
-		warning = "Automatic screening could not fully validate outbound data or redirect destinations. Review this request."
+		warning = "Automatic screening could not fully validate outbound data. Review this request."
 	case "get.scanner_missing":
 		warning = "Automatic screening is unavailable because the scanner is not installed. Review this request."
 	case "get.scanner_error", "get.scanner_timeout":

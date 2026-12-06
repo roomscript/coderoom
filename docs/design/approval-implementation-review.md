@@ -2,6 +2,9 @@
 
 GET automatic-decline decisions below were superseded on 2026-12-06 by
 [human review fallback](approval-policy-test-cases.md#get-human-review-fallback-2026-12-06).
+The redirect-only restriction is also superseded by
+[reported-data screening](get-redirect-screening-handoff.md): a complete clean
+scan may approve redirect-capable GETs once.
 
 Historical review: the findings below describe successive working-tree states.
 The scanner incompatibility finding is resolved by the compatibility follow-up

@@ -132,21 +132,22 @@ Check installation on each GET. Missing Gitleaks means Review
 (get.scanner_missing). Installed and successfully clean means Approve once
 (get.scan_clean). Findings require review (get.secret_detected). Launch errors,
 unsupported scanner capabilities or malformed reports require review (get.scanner_error); bounded
-scanner timeout requires review (get.scanner_timeout). Incomplete/dynamic data,
-unsupported redirects and size/decode limits require review (get.validation_incomplete).
+scanner timeout requires review (get.scanner_timeout). Incomplete/dynamic data
+and size/decode limits require review (get.validation_incomplete).
 Cancellation is separate: Session returns no stale decision.
 
 Screen the reported URL and all explicit headers/body inputs. This fulfills URL
 leak screening; it does not require proof of implicit backend headers or all
 backend traffic. HTTPOperation explicitly marks dynamic inputs and redirects.
-Claude WebFetch follows redirects without exposing the next target, so installed
-Gitleaks cannot produce a completed validation for that tool. Without Gitleaks
-it still uses the human queue. A nonredirecting structured GET can pass.
+Redirect capability alone does not prevent automatic approval of a complete clean
+scan, including Claude WebFetch. Screening does not inspect subsequent redirect
+destinations or response content and cannot detect every secret. Without Gitleaks
+requests still use the human queue.
 
 Recognize literal curl GET under supported wrappers and compositions: -s/-S/-f
 and long forms, -X/--request GET, -H/--header literal headers, and one URL. Retain
-all duplicate header values for scanning. -L/--location marks incomplete
-validation. Header-file input is incomplete; other curl flags/effects require
+all duplicate header values for scanning. -L/--location retains redirect capability
+and permits screening of reported data. Header-file input is incomplete; other curl flags/effects require
 review. Dynamic curl data never executes to discover its value. Curl config
 must be absent in known HOME/CURL_HOME/XDG locations, or disabled by a first
 -q/--disable. Config files can otherwise add uninspected uploads or redirects.
@@ -252,9 +253,11 @@ completed validation.
 
 ### GET human review fallback (2026-12-06)
 
-`TestApprovalPolicyGETRequiresHumanReview` verifies that redirect-capable input
-requires review without scanning, and a synthetic finding requires review after
-one scan. Both human accept and decline resolve through the existing FIFO.
+`TestApprovalPolicyGETRequiresHumanReview` verifies that synthetic findings on
+both redirect-capable and nonredirecting input require review after one scan.
+Both human accept and decline resolve through the existing FIFO. Clean
+redirect-capable input bypasses manual review and accepts once. This supersedes
+the earlier redirect-only review restriction; see [the handoff](get-redirect-screening-handoff.md).
 The public finAPI URL is a test input, not evidence of a redirect or secret.
 This supersedes earlier automatic-decline decisions for GET screening.
 
@@ -267,11 +270,19 @@ Non-object report entries are scanner failures, never clean results. Missing
 metadata still produces a generic possible-secret warning. Scanner-local timeout
 requires review; owning cancellation withdraws without a new prompt.
 
+Redirect-screening validation (2026-12-06): focused approval, Session and Claude
+tests passed, including deterministic fake-scanner WebFetch allow and human
+accept/decline responses. `make pre-commit` passed branding, goleak checks,
+zero-issue lint and the full race suite after rerunning outside the sandbox for
+Snap confinement. The separate installed-Gitleaks integration check passed
+using fabricated data without HTTP. No integration-tagged tests changed and no
+live model calls were made. `git diff --check` passed.
+
 ### Other coverage gaps
 
-- WebFetch needs a nonredirecting mode or an interceptable redirect request to
-  complete validation beyond its first URL. Implicit headers alone do not
-  disable ordinary GET screening.
+- Subsequent redirect destinations and implicit backend transport data remain
+  outside reported-data screening. Interception could extend coverage but is
+  not required for automatic GET/WebFetch approval after a complete clean scan.
 - Login shells need inspectable/trusted startup behavior. Zsh installations
   with executable system startup configuration remain review-only; portable
   discovery of custom compile-time zshenv locations is not implemented.

@@ -44,7 +44,7 @@ func (p Policy) evaluateHTTP(ctx context.Context, op agent.HTTPOperation) Result
 }
 
 func getInput(op agent.HTTPOperation) ([]byte, bool) {
-	if op.Dynamic || op.FollowsRedirects || len(op.URL)+len(op.Body) > maxCommandBytes {
+	if op.Dynamic || len(op.URL)+len(op.Body) > maxCommandBytes {
 		return nil, false
 	}
 	u, err := url.Parse(op.URL)

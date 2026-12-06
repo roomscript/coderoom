@@ -354,15 +354,17 @@ Raw/decoded inline suppression markers require review as incomplete validation.
 Missing installation means review; a complete
 clean scan approves once; findings and validation failures require human review with a redacted explanation. Screening
 covers URL data and explicit outbound inputs, not proof of all implicit backend
-traffic. Dynamic data and uninspectable redirects remain incomplete validation.
+traffic. Dynamic data remains incomplete validation. Redirect capability alone
+does not prevent approval: scanning covers reported outbound data, without
+inspecting subsequent destinations or response content, and cannot detect every secret.
 The evaluator never executes candidate shell commands or sends candidate HTTP.
 
 Session supplies project scope and cancellation, translates
 outcomes into backend responses, records reasons and scanner identity, and
 retains its single FIFO human queue. Adapters own normalization and protocol
-responses. Claude Bash currently lacks current-cwd evidence; WebFetch exposes
-no redirect interception. These concrete limitations do not disable supported
-Codex shell requests or literal nonredirecting curl GETs. Queue observers run
+responses. Claude Bash currently lacks current-cwd evidence. WebFetch and supported
+literal curl GETs with redirect following use the same reported-data screening.
+Redirect interception is not required for automatic approval. Queue observers run
 outside locks through an ordered publication drain. See
 approval-policy-test-cases.md for exact arguments, checks, replay and open work.
 
