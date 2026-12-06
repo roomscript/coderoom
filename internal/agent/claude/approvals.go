@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	// declineMessage is the deny message for a declined or cancelled tool
-	// call.
-	declineMessage = "The coderoom user declined this action."
+	// declineMessage covers human choices and adapter fallbacks without
+	// attributing every refusal to the user.
+	declineMessage = "coderoom declined this action."
 	// askInReplyMessage denies AskUserQuestion, which is disallowed but
 	// handled in case it still arrives.
 	askInReplyMessage = "Ask the question in your reply; the user will answer in the room."
